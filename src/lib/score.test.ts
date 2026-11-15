@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {distanceFor, scoreRank} from './score';
+import {distanceFor, middleAnswers, scoreRank} from './score';
 
 describe('scoreRank', () => {
   it('scores the middle of a list 100', () => {
@@ -47,5 +47,17 @@ describe('distanceFor', () => {
   it('is 10 metres a point', () => {
     expect(distanceFor(100)).toBe(1000);
     expect(distanceFor(10)).toBe(100);
+  });
+});
+
+describe('middleAnswers', () => {
+  it('returns the answers around the centre of a list', () => {
+    const list = Array.from({length: 14}, (_, i) => i + 1);
+    expect(middleAnswers(list)).toEqual([6, 7, 8, 9]);
+  });
+  it('agrees with the score: every middle answer scores at least 70', () => {
+    const n = 14;
+    const list = Array.from({length: n}, (_, i) => i + 1);
+    for (const rank of middleAnswers(list)) expect(scoreRank(rank, n).score).toBeGreaterThanOrEqual(70);
   });
 });

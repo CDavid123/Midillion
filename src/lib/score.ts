@@ -23,3 +23,10 @@ export const FEEDBACK: Record<Band, string> = {
   middle: 'Right in the middle!',
   niche: 'Too niche: hardly anyone says this.',
 };
+
+// The answers in the middle zone of a ranked list: the ones that score best. Shown only after the round.
+export function middleAnswers<T>(answers: readonly T[]): T[] {
+  const n = answers.length;
+  if (n < 2) return [...answers];
+  return answers.filter((_, index) => Math.abs(index / (n - 1) - 0.5) <= 0.15);
+}

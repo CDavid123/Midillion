@@ -1,5 +1,4 @@
 import {useReducer, useState} from 'react';
-import {Button} from '@astryxdesign/core/Button';
 import {Theme} from '@astryxdesign/core/theme';
 import {midillionTheme} from './themes/midillion/midillion.js';
 import {EndScreen} from './components/EndScreen';
@@ -23,23 +22,19 @@ export function App() {
   const isStill = prefersStill();
   const biome = route[Math.min(state.current, route.length - 1)]!;
 
+  const toggleMute = () => {
+    setMuted(!muted);
+    setMutedState(!muted);
+  };
+
   return (
     <Theme theme={midillionTheme} mode="light">
-      <div className="mid-corner">
-        <Button
-          variant="ghost"
-          size="sm"
-          label={muted ? 'Sound off' : 'Sound on'}
-          onClick={() => {
-            setMuted(!muted);
-            setMutedState(!muted);
-          }}
-        />
-      </div>
       {!playing ? (
         <TitleScreen
           biome={route[0]!}
           isStill={isStill}
+          isMuted={muted}
+          onToggleMute={toggleMute}
           onPlay={() => {
             unlock();
             setPlaying(true);
@@ -48,7 +43,16 @@ export function App() {
       ) : state.finished ? (
         <EndScreen state={state} route={route} isStill={isStill} onAgain={() => window.location.reload()} />
       ) : (
-        <PromptScreen key={state.current} state={state} dispatch={dispatch} biome={biome} isStill={isStill} />
+        <PromptScreen
+          key={state.current}
+          state={state}
+          dispatch={dispatch}
+          biome={biome}
+          isStill={isStill}
+          isMuted={muted}
+          onToggleMute={toggleMute}
+          onQuit={() => window.location.reload()}
+        />
       )}
     </Theme>
   );

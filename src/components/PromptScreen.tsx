@@ -1,5 +1,6 @@
-// One prompt: the scenery with the traveller, the question, the box to type in, the confirmation step, and after
-// the answer the revealed ranking, the score and the push sideways.
+// One prompt, shown inside the game world: the scenery fills the screen, small cards float on it (distance,
+// progress, sound and quit), the question is a card in the middle, and the answer bar sits at the bottom.
+// After an answer only the band and the push are shown; the full ranking is kept for the end of the round.
 
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
@@ -12,20 +13,31 @@ import {totalDistance} from '../lib/game';
 import type {Action, GameState} from '../lib/game';
 import {distanceFor, FEEDBACK} from '../lib/score';
 import {reveal, submit as submitSound} from '../lib/sound';
-import {Board} from './Board';
 import {Meters} from './Meters';
 import {Scene} from './Scene';
 
-type Props = {state: GameState; dispatch: (action: Action) => void; biome: Biome; isStill: boolean};
+export const TRIP_METRES = 5000; // the end of the track: five perfect answers
 
-export function PromptScreen({state, dispatch, biome, isStill}: Props) {
+type Props = {
+  state: GameState;
+  dispatch: (action: Action) => void;
+  biome: Biome;
+  isStill: boolean;
+  isMuted: boolean;
+  onToggleMute: () => void;
+  onQuit: () => void;
+};
+
+export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggleMute, onQuit}: Props) {
   const [input, setInput] = useState('');
-  const panel = useRef<HTMLDivElement>(null);
+  const world = useRef<HTMLElement>(null);
   const i = state.current;
+  const total = state.prompts.length;
   const prompt = state.prompts[i]!;
   const result = state.results[i];
   const pending = state.pending;
-  const isLast = i === state.prompts.length - 1;
+  const isLast = i === total - 1;
+  const distance = totalDistance(state);
 
   const burst = useMemo(() => (result ? {id: i + 1, power: result.score / 100} : null), [i, result]);
 
@@ -33,18 +45,18 @@ export function PromptScreen({state, dispatch, biome, isStill}: Props) {
   // The move waits a moment: if it happened at once, the same Enter key press that sent the answer would also
   // press the button that just received focus.
   useEffect(() => {
-    const el = panel.current;
+    const el = world.current;
     if (!el) return;
     const id = setTimeout(() => {
-      if (result || pending) el.querySelector<HTMLElement>('[data-variant="primary"]')?.focus({preventScroll: true});
-      else el.querySelector<HTMLElement>('input')?.focus({preventScroll: true});
+      if (result || pending) el.querySelector<HTMLElement>('.mid-card [data-variant="primary"]')?.focus({preventScroll: true});
+      else el.querySelector<HTMLElement>('.mid-bar input')?.focus({preventScroll: true});
     }, 150);
     return () => clearTimeout(id);
   }, [result, pending]);
 
   // A sound for the reveal.
   useEffect(() => {
-    if (result) reveal(result.score);
+    if (result && result.score > 0) reveal(result.score);
   }, [result]);
 
   const send = () => {
@@ -54,28 +66,55 @@ export function PromptScreen({state, dispatch, biome, isStill}: Props) {
   };
 
   return (
-    <main className="mid-page" data-phase={result ? 'reveal' : 'ask'}>
+    <main className="mid-world" ref={world}>
       <Scene biome={biome} isStill={isStill} withTraveller burst={burst} />
-      <div className="mid-panel" ref={panel}>
-        <VStack gap={5} align="start">
-          <HStack gap={4} hAlign="between" width="100%">
-            <span className="mid-kicker">
-              Prompt {i + 1} of {state.prompts.length} · {biome.name}
-            </span>
-            <span className="mid-kicker">
-              <Meters value={totalDistance(state)} isStill={isStill} />
-            </span>
-          </HStack>
+
+      <header className="mid-hud">
+        <div className="mid-hudcard">
+          <span className="mid-kicker">Distance</span>
+          <span className="mid-hudvalue">
+            <Meters value={distance} isStill={isStill} />
+          </span>
+        </div>
+        <div className="mid-hudcard mid-progress">
+          <span className="mid-segments" aria-hidden="true">
+            {state.prompts.map((p, index) => (
+              <span key={p.id} data-state={index < i || (index === i && result) ? 'done' : index === i ? 'now' : 'todo'} />
+            ))}
+          </span>
+          <span className="mid-kicker">
+            Prompt {i + 1} of {total}
+          </span>
+        </div>
+        <div className="mid-hudright">
+          <span className="mid-chip">
+            <Button variant="secondary" size="sm" label={isMuted ? 'Sound off' : 'Sound on'} onClick={onToggleMute} />
+          </span>
+          <span className="mid-chip">
+            <Button variant="secondary" size="sm" label="Quit" onClick={onQuit} />
+          </span>
+        </div>
+      </header>
+
+      <div className="mid-track" aria-hidden="true">
+        <span className="mid-track-line" />
+        {[0, 1, 2, 3, 4, 5].map((k) => (
+          <span key={k} className="mid-track-tick" style={{left: `${(k / 5) * 100}%`}}>
+            {k === 0 ? '0' : `${k}k`}
+          </span>
+        ))}
+        <span className="mid-track-dot" style={{left: `${Math.min(100, (distance / TRIP_METRES) * 100)}%`}} />
+      </div>
+
+      <section className="mid-card" aria-label="Prompt">
+        <VStack gap={4} align="start">
+          <span className="mid-kicker">{biome.name}</span>
           <h1 className="mid-prompt">{prompt.text}</h1>
 
           {!result && !pending && (
-            <VStack gap={4} align="start" width="100%">
-              <TextInput label="Your answer" value={input} onChange={setInput} onEnter={send} size="lg" placeholder="Type a name" />
-              <Button variant="primary" size="lg" label="Answer" onClick={send} />
-              <Text color="secondary" type="supporting">
-                Score by how close you are to the middle of the crowd's ranking. The ranking is estimated.
-              </Text>
-            </VStack>
+            <Text color="secondary" type="supporting">
+              ▶ the answer in the middle flies furthest ▶
+            </Text>
           )}
 
           {!result && pending && (
@@ -93,16 +132,14 @@ export function PromptScreen({state, dispatch, biome, isStill}: Props) {
           )}
 
           {result && (
-            <VStack gap={4} align="start" width="100%">
+            <VStack gap={3} align="start" width="100%">
               <Text type="large" weight="semibold" aria-live="polite">
-                {FEEDBACK[result.band]} {result.score} points, {distanceFor(result.score)} m.
+                {result.input === '' ? 'Passed. No push this time.' : FEEDBACK[result.band]}
               </Text>
               <Text color="secondary">
-                {result.name
-                  ? `You said "${result.input}", which is ${result.name}, number ${result.rank} of ${prompt.answers.length} on the estimated ranking.`
-                  : `You said "${result.input}". It is not on the list.`}
+                {result.score} points, +{distanceFor(result.score)} m
+                {result.input !== '' && result.name ? ` · you said ${result.name}` : result.input !== '' ? ` · you said ${result.input}` : ''}
               </Text>
-              <Board answers={prompt.answers} rank={result.rank} />
               <Button
                 variant="primary"
                 size="lg"
@@ -115,7 +152,15 @@ export function PromptScreen({state, dispatch, biome, isStill}: Props) {
             </VStack>
           )}
         </VStack>
-      </div>
+      </section>
+
+      {!result && !pending && (
+        <div className="mid-bar">
+          <TextInput label="Your answer" isLabelHidden value={input} onChange={setInput} onEnter={send} size="lg" placeholder="Type one answer…" />
+          <Button variant="secondary" size="lg" label="Pass" onClick={() => dispatch({type: 'pass'})} />
+          <Button variant="primary" size="lg" label="Launch" isDisabled={!input.trim()} onClick={send} />
+        </div>
+      )}
     </main>
   );
 }

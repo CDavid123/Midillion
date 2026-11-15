@@ -1,6 +1,6 @@
-// The scrolling scenery with the traveller on it (agreed exception: Astryx has no component for a drawn scene).
-// It is decoration, so it is hidden from screen readers. It scrolls gently, speeds up and shows a flame when
-// `burst` is set, stops when motion is off, and pauses in a hidden tab.
+// The scrolling world that fills the screen (agreed exception: Astryx has no component for a drawn scene), with the
+// traveller on it. It is decoration, so it is hidden from screen readers. It scrolls gently, speeds up and shows a
+// flame when `burst` is set, stops when motion is off, and pauses in a hidden tab.
 
 import {useEffect, useRef, useState} from 'react';
 import type {Biome} from '../data/biomes';
@@ -11,16 +11,16 @@ export type Burst = {id: number; power: number};
 
 type Props = {biome: Biome; isStill: boolean; withTraveller?: boolean; burst?: Burst | null};
 
-const SPEED = 14; // scene pixels per second when cruising
-const BURST_SPEED = 130; // extra pixels per second at full power
+const SPEED = 14; // drawing pixels per second when cruising
+const BURST_SPEED = 150; // extra pixels per second at full power
 const BURST_MS = 1500; // how long a burst takes to fade to about a third
-const LOGICAL_W = 200; // the scene is always this many pixels wide; its height follows the box so nothing is cropped
+const PIXEL = 4.5; // roughly how many screen pixels one drawing pixel covers
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function Scene({biome, isStill, withTraveller = false, burst = null}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [height, setHeight] = useState(80);
+  const [size, setSize] = useState({w: 240, h: 135});
   const burstRef = useRef<{power: number; start: number} | null>(null);
 
   // A new burst starts when its id changes.
@@ -28,13 +28,15 @@ export function Scene({biome, isStill, withTraveller = false, burst = null}: Pro
     if (burst) burstRef.current = {power: burst.power, start: performance.now()};
   }, [burst?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep the drawing's height in step with the box it is shown in.
+  // Keep the drawing's size in step with the screen: always about PIXEL screen pixels per drawing pixel.
   useEffect(() => {
     const el = canvas.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       const box = el.getBoundingClientRect();
-      if (box.width > 0) setHeight(clamp(Math.round((LOGICAL_W * box.height) / box.width), 56, 140));
+      if (box.width <= 0 || box.height <= 0) return;
+      const w = clamp(Math.round(box.width / PIXEL), 140, 360);
+      setSize({w, h: clamp(Math.round((w * box.height) / box.width), 90, 400)});
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -46,7 +48,7 @@ export function Scene({biome, isStill, withTraveller = false, burst = null}: Pro
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     if (isStill) {
-      drawScene(ctx, biome, 0, LOGICAL_W, height, withTraveller ? {thrust: burst ? burst.power : 0, tick: 0} : undefined);
+      drawScene(ctx, biome, 0, size.w, size.h, withTraveller ? {thrust: 0, tick: 0} : undefined);
       return;
     }
     let frame = 0;
@@ -56,18 +58,17 @@ export function Scene({biome, isStill, withTraveller = false, burst = null}: Pro
     const loop = (now: number) => {
       if (!document.hidden) {
         const b = burstRef.current;
-        const fade = b ? Math.exp(-(now - b.start) / BURST_MS) : 0;
-        const extra = b ? b.power * fade : 0;
+        const extra = b ? b.power * Math.exp(-(now - b.start) / BURST_MS) : 0;
         offset += ((now - last) / 1000) * (SPEED + BURST_SPEED * extra);
         tick += 1;
-        drawScene(ctx, biome, offset, LOGICAL_W, height, withTraveller ? {thrust: extra > 0.03 ? extra : 0, tick} : undefined);
+        drawScene(ctx, biome, offset, size.w, size.h, withTraveller ? {thrust: extra > 0.03 ? extra : 0, tick} : undefined);
       }
       last = now;
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [biome, isStill, height, withTraveller, burst?.power]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [biome, isStill, size, withTraveller]);
 
-  return <canvas ref={canvas} className="mid-scene" width={LOGICAL_W} height={height} aria-hidden="true" />;
+  return <canvas ref={canvas} className="mid-scene" width={size.w} height={size.h} aria-hidden="true" />;
 }

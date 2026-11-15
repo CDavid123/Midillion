@@ -31,6 +31,7 @@ export type GameState = {
 export type Action =
   | {type: 'submit'; input: string}
   | {type: 'confirm'}
+  | {type: 'pass'}
   | {type: 'change'}
   | {type: 'next'};
 
@@ -65,6 +66,12 @@ export function reduce(state: GameState, action: Action): GameState {
       return pending.match.kind === 'close'
         ? withResult(state, pending.input, pending.match.rank, pending.match.name)
         : withResult(state, pending.input, null, null);
+    }
+    case 'pass': {
+      if (state.results[i] !== null) return state;
+      const results = [...state.results];
+      results[i] = {input: '', name: null, rank: null, score: 0, band: 'niche'};
+      return {...state, results, pending: null};
     }
     case 'change':
       return state.pending ? {...state, pending: null} : state;

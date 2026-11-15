@@ -36,6 +36,13 @@ describe('game', () => {
     expect(s.results[0]).toMatchObject({name: null, rank: null, score: 10, band: 'niche'});
   });
 
+  it('lets the player pass a prompt for 0 points', () => {
+    const s = reduce(startGame(five), {type: 'pass'});
+    expect(s.results[0]).toMatchObject({input: '', score: 0});
+    expect(totalDistance(s)).toBe(0);
+    expect(reduce(s, {type: 'pass'})).toBe(s);
+  });
+
   it('ignores empty input and a second answer to the same prompt', () => {
     const start = startGame(five);
     expect(reduce(start, {type: 'submit', input: '   '})).toBe(start);

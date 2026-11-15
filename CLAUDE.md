@@ -24,3 +24,8 @@ A daily 8-bit web game: seven prompts a day ("Name a famous scientist"), you typ
 - **TEMPORARY TEST MODE:** `?day=N` plays day N as a fresh game that never touches saves; **only on localhost or a dev build**. Delete the lines marked `TEMPORARY TEST MODE` in `App.tsx` and the `.mid-testbar` CSS when David says so.
 - Not tested: a real screen reader, a real phone, the sound by ear, the share sheet on a phone, waiting through a real midnight.
 
+
+## The scene engine (upgraded 2026-11-15)
+- `src/lib/world.ts` runs everything drawn: a biome change is a soft seam per layer, far to near (`layerProgress`, 2.6 s); a launch follows an exact curve (`launch.ts`, `launchShape`, `launchCovered` in `physics.ts`), so the traveller lands at a known spot and `markers.ts` can stand tier flags, kilometre posts and the finish arch beside the road. Everything about a launch comes from `launchProfile(power)`.
+- Scenery is built once in `layers.ts` (sky, far skyline, four hill layers with a landmark, ground detail, blades, close silhouettes, animals) and `props.ts`; per-biome choices are fields in `biomes.ts`. `fx.ts` holds the puffs (trail, dust).
+- Time steps can be negative on the first frame; `Scene.tsx` clamps them.

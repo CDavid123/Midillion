@@ -11,7 +11,7 @@ type Props = {biome: Biome; isStill: boolean; onPlay: () => void};
 export function TitleScreen({biome, isStill, onPlay}: Props) {
   return (
     <main className="mid-page">
-      <Scene biome={biome} isStill={isStill} />
+      <Scene biome={biome} isStill={isStill} withTraveller />
       <div className="mid-panel">
         <VStack gap={6} align="start">
           <h1 className="mid-giant">Midillion</h1>

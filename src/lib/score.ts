@@ -10,7 +10,7 @@ export function scoreRank(rank: number | null, count: number): Scored {
   if (rank === null || count < 2) return {score: 10, band: 'niche'};
   const p = (rank - 1) / (count - 1); // 0 = most popular, 1 = rarest on the list
   const score = Math.round(10 + 90 * (1 - 2 * Math.abs(p - 0.5)));
-  const band: Band = p < 0.2 ? 'obvious' : p > 0.8 ? 'niche' : Math.abs(p - 0.5) <= 0.15 ? 'middle' : 'close';
+  const band: Band = p < 0.15 ? 'obvious' : p > 0.85 ? 'niche' : Math.abs(p - 0.5) <= 0.15 ? 'middle' : 'close';
   return {score, band};
 }
 

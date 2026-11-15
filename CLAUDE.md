@@ -10,7 +10,7 @@ A daily 8-bit web game: five prompts a day ("Name a famous scientist"), you type
 - Disk is tight: check `df -h /` before installing or building.
 
 ## Stack and rules
-- React 19, Vite, TypeScript (strict), Vitest, Astryx 0.7.15 with its own Midillion theme. Hand CSS only for the agreed exceptions in `src/styles/midillion.css` (scene canvas, giant type, page frame).
+- React 19, Vite, TypeScript (strict), Vitest, Astryx 0.7.15 with its own Midillion theme. Hand CSS only for the agreed exceptions in `src/styles/midillion.css` (scene canvas, the revealed ranking board, giant type, page frame).
 - Pure logic in `src/lib/` with tests beside it. The scene is decorative (`aria-hidden`); reduced motion stops the scroll.
 - Commands: `npm run dev`, `npm run typecheck`, `npm test`, `npm run build`.
 - Work in small steps and stop after each checkpoint (CP1 look, CP2 play loop, CP3 daily game). English everywhere.

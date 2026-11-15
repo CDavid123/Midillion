@@ -2,6 +2,7 @@
 // (far layers slowly, near layers fast, which gives the depth) and a ground strip. Everything lands on whole pixels.
 
 import type {Biome} from '../data/biomes';
+import {CREATURE_H, drawCreature} from './creature';
 import {terrainProfile} from './terrain';
 
 export const SCENE_W = 160;
@@ -31,12 +32,15 @@ function mix(a: string, b: string, t: number): string {
   return `rgb(${c[0]} ${c[1]} ${c[2]})`;
 }
 
+export type Traveller = {thrust: number; tick: number};
+
 export function drawScene(
   ctx: CanvasRenderingContext2D,
   biome: Biome,
   offset: number,
   width = SCENE_W,
   height = SCENE_H,
+  traveller?: Traveller,
 ): void {
   ctx.imageSmoothingEnabled = false;
 
@@ -73,5 +77,11 @@ export function drawScene(
   for (let x = 0; x < width; x++) {
     if ((x + shift) % 17 === 0) ctx.fillRect(x, height - GROUND + 2, 2, 2);
     if ((x + shift) % 29 === 0) ctx.fillRect(x, height - GROUND + 5, 1, 1);
+  }
+
+  // The traveller stands on the ground strip, a little in from the left.
+  if (traveller) {
+    const bob = traveller.thrust > 0.2 ? Math.round(Math.sin(traveller.tick / 2)) : 0;
+    drawCreature(ctx, Math.round(width * 0.24), height - GROUND - CREATURE_H + 2 + bob, traveller.thrust, traveller.tick);
   }
 }

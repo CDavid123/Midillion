@@ -3,8 +3,8 @@ import {normalize} from '../lib/normalize';
 import {PROMPTS} from './prompts';
 
 describe('PROMPTS', () => {
-  it('has at least 15 prompts with unique ids and texts that end with a full stop', () => {
-    expect(PROMPTS.length).toBeGreaterThanOrEqual(15);
+  it('has at least 70 prompts (batch 1) with unique ids and texts that end with a full stop', () => {
+    expect(PROMPTS.length).toBeGreaterThanOrEqual(70);
     expect(new Set(PROMPTS.map((p) => p.id)).size).toBe(PROMPTS.length);
     for (const p of PROMPTS) expect(p.text).toMatch(/\.$/);
   });

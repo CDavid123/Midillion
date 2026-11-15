@@ -1,14 +1,12 @@
 // The prompts and their ESTIMATED answer rankings, written by Claude for a typical international player, not
 // collected from players. Rank 1 is the answer most people give first; the middle of the list is the target.
 // Each answer lists the spellings and short forms a player might type. The game always says "estimated".
+// This is the first 15 prompts of batch 1; the other 55 are in promptsB.ts and the deal is in prompts.ts's bottom.
 
-import type {Answer} from '../lib/match';
+import type {Prompt} from './prompt';
+import {a} from './prompt';
 
-export type Prompt = {id: string; text: string; answers: readonly Answer[]};
-
-const a = (name: string, ...aliases: string[]): Answer => ({name, aliases});
-
-export const PROMPTS: readonly Prompt[] = [
+export const PART_A: readonly Prompt[] = [
   {id: 'scientist', text: 'Name a famous scientist.', answers: [
     a('Albert Einstein', 'Einstein'), a('Isaac Newton', 'Newton'), a('Marie Curie', 'Curie', 'Marie Sklodowska Curie'),
     a('Charles Darwin', 'Darwin'), a('Stephen Hawking', 'Hawking'), a('Galileo Galilei', 'Galileo'),
@@ -93,3 +91,10 @@ export const PROMPTS: readonly Prompt[] = [
     a('Aegean Sea', 'Aegean'),
   ]},
 ];
+
+import {PART_B} from './promptsB';
+
+/** Batch 1: 70 prompts, the first ten days of seven. New batches go in their own files, 70 at a time. */
+export const BATCH_1: readonly Prompt[] = [...PART_A, ...PART_B];
+
+export const PROMPTS = BATCH_1;

@@ -2,7 +2,7 @@
 // Flow for each prompt: the player submits a typed answer. An exact match counts at once. A close match or no match
 // waits for the player to confirm ("Did you mean ...?" or "Not on our list, keep it?"), or to change it.
 
-import type {Prompt} from '../data/prompts';
+import type {Prompt} from '../data/prompt';
 import {matchAnswer} from './match';
 import type {Match} from './match';
 import {distanceFor, scoreRank} from './score';

@@ -14,3 +14,13 @@ A daily 8-bit web game: seven prompts a day ("Name a famous scientist"), you typ
 - Pure logic in `src/lib/` with tests beside it. The scene is decorative (`aria-hidden`); reduced motion stops the scroll.
 - Commands: `npm run dev`, `npm run typecheck`, `npm test`, `npm run build`.
 - Work in small steps and stop after each checkpoint (CP1 look, CP2 play loop, CP3 daily game). English everywhere.
+
+## The daily game (CP3, built 2026-11-15)
+- Day 1 is `2026-11-17` (`LAUNCH_DATE` in `src/lib/day.ts`), by the player's **local** date. One play a day: after finishing there is a countdown to local midnight and no replay.
+- Seven prompts a day from `promptsForDay(day)` (`src/data/daily.ts`). Prompts come in **batches of 70** (ten days of seven): batch 1 is `prompts.ts` (15) plus `promptsB.ts` (55). Each batch is its own shuffled deck, so adding a batch (a new file appended to `BANK`) never changes days already played, as long as it is added before day 11 repeats batch 1. Rankings are estimates (see the top of `prompts.ts`); a test checks that no typed form means two answers.
+- The route (`routeForDay`): plains first, then six biomes from calm to dramatic.
+- Saved in localStorage: `midillion-save-v1`, `midillion-history-v1`, `midillion-settings-v1` (the old `midillion-muted` is migrated). Every read is defensive.
+- Dialogs (Astryx `Dialog`): How to play, Stats, Settings (sound, motion). Share: `shareImage.ts` draws a 1080 x 1350 strip of the day's seven biomes with the distance and the seven verdict icons; `share.ts` tries share sheet, copy picture, save picture, copy text.
+- **TEMPORARY TEST MODE:** `?day=N` plays day N as a fresh game that never touches saves; **only on localhost or a dev build**. Delete the lines marked `TEMPORARY TEST MODE` in `App.tsx` and the `.mid-testbar` CSS when David says so.
+- Not tested: a real screen reader, a real phone, the sound by ear, the share sheet on a phone, waiting through a real midnight.
+

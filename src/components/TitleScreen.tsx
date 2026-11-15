@@ -1,33 +1,49 @@
 // The title screen: the game world fills the screen and the name sits on a card in the middle.
 
 import {Button} from '@astryxdesign/core/Button';
+import {HStack} from '@astryxdesign/core/HStack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import type {Biome} from '../data/biomes';
 import {Scene} from './Scene';
 
-type Props = {biome: Biome; isStill: boolean; isMuted: boolean; onToggleMute: () => void; onPlay: () => void};
+export type DayStatus = 'new' | 'partial' | 'done';
 
-export function TitleScreen({biome, isStill, isMuted, onToggleMute, onPlay}: Props) {
+type Props = {
+  biome: Biome;
+  isStill: boolean;
+  day: number;
+  streak: number;
+  status: DayStatus;
+  current: number;
+  total: number;
+  onPlay: () => void;
+  onHowTo: () => void;
+  onStats: () => void;
+  onSettings: () => void;
+};
+
+export function TitleScreen({biome, isStill, day, streak, status, current, total, onPlay, onHowTo, onStats, onSettings}: Props) {
+  const mainLabel = status === 'new' ? 'Play' : status === 'partial' ? `Continue: prompt ${current + 1} of ${total}` : 'See your trip';
   return (
     <main className="mid-world">
       <Scene biome={biome} richness={0.2} isStill={isStill} withTraveller />
-      <div className="mid-hud">
-        <span />
-        <span />
-        <div className="mid-hudright">
-          <span className="mid-chip">
-            <Button variant="secondary" size="sm" label={isMuted ? 'Sound off' : 'Sound on'} onClick={onToggleMute} />
-          </span>
-        </div>
-      </div>
       <section className="mid-card mid-card-title" aria-label="Midillion">
         <VStack gap={5} align="start">
           <h1 className="mid-giant">Midillion</h1>
+          <span className="mid-kicker">
+            Day {day}
+            {streak > 0 ? ` · ${streak} day streak` : ''}
+          </span>
           <Text type="large">
             Name something. Not the first thing everyone says, and not the strangest. The answer in the middle flies furthest.
           </Text>
-          <Button variant="primary" size="lg" label="Play" onClick={onPlay} />
+          <Button variant="primary" size="lg" label={mainLabel} onClick={onPlay} />
+          <HStack gap={2} wrap="wrap">
+            <Button variant="ghost" label="How to play" onClick={onHowTo} />
+            <Button variant="ghost" label="Stats" onClick={onStats} />
+            <Button variant="ghost" label="Settings" onClick={onSettings} />
+          </HStack>
         </VStack>
       </section>
     </main>

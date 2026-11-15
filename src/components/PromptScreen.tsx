@@ -11,6 +11,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import type {Biome} from '../data/biomes';
 import {totalDistance} from '../lib/game';
 import type {Action, GameState} from '../lib/game';
+import {launchProfile, WINDUP_MS} from '../lib/launch';
 import {distanceFor} from '../lib/score';
 import {reveal, submit as submitSound} from '../lib/sound';
 import {verdictFor} from '../lib/verdict';
@@ -18,7 +19,7 @@ import {Meters} from './Meters';
 import {PixelIcon} from './PixelIcon';
 import {Scene, TRAVEL_MS} from './Scene';
 
-export const FLY_MS = 2100; // how long the push sideways lasts before the verdict appears
+const SETTLE_MS = 350; // a breath after landing before the verdict appears
 const METRES_PER_PROMPT = 1000; // a perfect answer carries you this far
 
 type Props = {
@@ -47,7 +48,12 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
   const distance = totalDistance(state);
   const richness = total > 1 ? i / (total - 1) : 1;
 
-  const burst = useMemo(() => (result ? {id: i + 1, power: result.score / 100} : null), [i, result]);
+  const gain = result ? distanceFor(result.score) : 0;
+  const flight = result && result.score > 0 ? launchProfile(result.score / 100).ms : 0;
+  const burst = useMemo(
+    () => (result ? {id: i + 1, power: result.score / 100, from: distance - gain, gain, goal: total * METRES_PER_PROMPT} : null),
+    [i, result], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const verdict = result ? verdictFor(result) : null;
 
   // An answer was given: hide the question and fly, then show the verdict.
@@ -59,9 +65,9 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
       return;
     }
     setPhase('flying');
-    const id = setTimeout(() => setPhase('verdict'), result.score > 0 ? FLY_MS : 600);
+    const id = setTimeout(() => setPhase('verdict'), result.score > 0 ? WINDUP_MS + flight + SETTLE_MS : 600);
     return () => clearTimeout(id);
-  }, [result, isStill]);
+  }, [result, isStill]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep keyboard focus where the player needs it. The move waits a moment: if it happened at once, the same Enter key
   // press that sent the answer would also press the button that just received focus.
@@ -103,7 +109,7 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
         <div className="mid-hudcard">
           <span className="mid-kicker">Distance</span>
           <span className="mid-hudvalue">
-            <Meters value={distance} isStill={isStill} />
+            <Meters value={distance} isStill={isStill} ms={flight || 900} delay={flight ? WINDUP_MS : 0} />
           </span>
         </div>
         <div className="mid-hudcard mid-progress">
@@ -133,8 +139,20 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
             {k === 0 ? '0' : `${k}k`}
           </span>
         ))}
-        <span className="mid-track-dot" style={{left: `${Math.min(100, (distance / (total * METRES_PER_PROMPT)) * 100)}%`}} />
+        <span
+          className="mid-track-dot"
+          style={{left: `${Math.min(100, (distance / (total * METRES_PER_PROMPT)) * 100)}%`, transitionDuration: `${flight || 900}ms`, transitionDelay: `${flight ? WINDUP_MS : 0}ms`}}
+        >
+          <span className="mid-track-you">YOU</span>
+        </span>
       </div>
+
+      {phase === 'travel' && (
+        <div className="mid-banner" aria-hidden="true">
+          <span className="mid-kicker">Now entering</span>
+          <span className="mid-banner-name">The {biome.name}</span>
+        </div>
+      )}
 
       {asking && (
         <section className="mid-card" data-pop aria-label="Question">

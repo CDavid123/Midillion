@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {drawProp} from '../lib/props';
 import {BIOMES} from './biomes';
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -19,11 +20,18 @@ describe('BIOMES', () => {
   });
 
   it('has scenery, flora colours and weather for every biome', () => {
-    const kinds = ['pine', 'round-tree', 'palm', 'cactus', 'rock', 'acacia', 'reed', 'mesa', 'volcano'];
     const weather = ['snow', 'embers', 'dust', 'pollen', 'fireflies'];
     for (const b of BIOMES) {
-      expect(b.props.length).toBeGreaterThanOrEqual(1);
-      for (const k of b.props) expect(kinds).toContain(k);
+      expect(b.props.length).toBeGreaterThanOrEqual(4);
+      // Every kind of scenery, and the landmark, really draws something.
+      for (const k of [...b.props, b.landmark]) {
+        let rects = 0;
+        const ctx = {fillRect: () => rects++, fillStyle: ''} as unknown as CanvasRenderingContext2D;
+        drawProp(ctx, k, 0, 0, 1, {dark: '#000', light: '#fff', trunk: '#000', rock: '#000', accent: '#f00'});
+        expect(rects, k).toBeGreaterThan(2);
+      }
+      expect(b.sun.color).toMatch(HEX);
+      expect(new Set(BIOMES.map((x) => x.landmark)).size).toBe(BIOMES.length);
       for (const c of b.flora) expect(c).toMatch(HEX);
       expect(weather).toContain(b.particles);
     }

@@ -2,6 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {BIOMES} from '../data/biomes';
 import {buildAll, PERIOD} from './layers';
 import type {MakeSurface} from './layers';
+import {launchPixels, launchProfile} from './launch';
+import {markersFor} from './markers';
 import {S, World} from './world';
 
 // Stand-ins for canvases: they record every draw call and check each number is a real number.
@@ -79,7 +81,7 @@ describe('World', () => {
     expect(w.hopHeight).toBe(0);
   });
 
-  it('slides a new biome in over about 1.8 seconds, then finishes', () => {
+  it('brings a new biome in over about 2.6 seconds, then finishes', () => {
     const w = new World(make, look);
     w.resize(960, 600);
     w.setLook({biome: BIOMES[2]!, richness: 0.3}, 1000);
@@ -88,6 +90,8 @@ describe('World', () => {
     expect(w.transitioning).toBe(true);
     expect(w.transitionProgress).toBeGreaterThan(0.3);
     w.step(0.016, 34, 2900);
+    expect(w.transitioning).toBe(true);
+    w.step(0.016, 34, 3700);
     expect(w.transitioning).toBe(false);
   });
 
@@ -105,5 +109,48 @@ describe('World', () => {
     expect(stats.draws).toBeGreaterThan(100);
     expect(stats.bad).toBe(0);
     expect(S).toBe(3);
+  });
+
+  it('draws a whole biome change and a whole launch for every biome without a bad number', () => {
+    for (const [n, biome] of BIOMES.entries()) {
+      const w = new World(make, {biome, richness: n / 8});
+      w.resize(960, 600);
+      w.setLook({biome: BIOMES[(n + 1) % BIOMES.length]!, richness: 1}, 0);
+      stats.bad = 0;
+      for (let ms = 0; ms <= 2700; ms += 50) {
+        w.step(0.05, 34, ms);
+        w.render(fakeCtx(), {thrust: 0, withTraveller: true});
+      }
+      expect(w.transitioning).toBe(false);
+      for (const power of [0.1, 0.6, 1]) {
+        w.launch({power, metres: power * 1000, markers: markersFor(900, power * 1000, 7000)}, 3000);
+        for (let ms = 3000; w.launching && ms < 9000; ms += 16) {
+          w.step(0.016, 34, ms);
+          w.render(fakeCtx(), {thrust: 0, withTraveller: true});
+        }
+        expect(w.launching).toBe(false);
+      }
+      expect(stats.bad, biome.id).toBe(0);
+    }
+  });
+
+  it('flies exactly the distance of its launch and further for a better answer', () => {
+    const run = (power: number) => {
+      const w = new World(make, look);
+      w.resize(960, 600);
+      w.launch({power}, 0);
+      let top = 0;
+      for (let ms = 0; w.launching; ms += 16) {
+        w.step(0.016, 34, ms);
+        top = Math.max(top, w.velocity);
+      }
+      return {travelled: w.offset, top, w};
+    };
+    const weak = run(0.1);
+    const perfect = run(1);
+    expect(perfect.travelled).toBeGreaterThan(weak.travelled * 8);
+    expect(perfect.top).toBeGreaterThan(weak.top * 4);
+    expect(perfect.travelled).toBeGreaterThanOrEqual(launchPixels(launchProfile(1)));
+    expect(perfect.travelled).toBeLessThan(launchPixels(launchProfile(1)) + 40);
   });
 });

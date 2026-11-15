@@ -1,8 +1,10 @@
 // The distance travelled, counted up smoothly to its new value.
 
 import {useEffect, useState} from 'react';
+import {launchCovered} from '../lib/physics';
 
-export function Meters({value, isStill}: {value: number; isStill: boolean}) {
+/** `ms` is how long the count takes and `delay` how long it waits, so it can keep time with the flight. */
+export function Meters({value, isStill, ms = 900, delay = 0}: {value: number; isStill: boolean; ms?: number; delay?: number}) {
   const [shown, setShown] = useState(value);
 
   useEffect(() => {
@@ -11,11 +13,11 @@ export function Meters({value, isStill}: {value: number; isStill: boolean}) {
       return;
     }
     const from = shown;
-    const start = performance.now();
+    const start = performance.now() + delay;
     let frame = 0;
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 900);
-      setShown(Math.round(from + (value - from) * (1 - (1 - t) ** 3)));
+      const t = Math.min(1, Math.max(0, (now - start) / ms));
+      setShown(Math.round(from + (value - from) * launchCovered(t)));
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);

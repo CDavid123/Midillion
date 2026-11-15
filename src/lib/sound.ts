@@ -43,9 +43,18 @@ export function submit(): void {
   tone(SCALE[7]!, 0.06, 0.08, 'square', 0.5);
 }
 
-// The reveal: a rising run of notes, longer for a better score, then the launch sweep.
+// The reveal: a rising run of notes, longer for a better score, then the launch sweep, which climbs higher and lasts
+// longer the better the answer. A dead-centre answer adds a low thump as it takes off.
 export function reveal(score: number): void {
-  const steps = Math.max(2, Math.round((score / 100) * 7));
-  for (let i = 0; i < steps; i++) tone(SCALE[Math.min(9, 2 + i)]!, i * 0.07, 0.12, 'triangle', 0.6);
-  tone(110, steps * 0.07, 0.9, 'sawtooth', 0.3 + (score / 100) * 0.4, 110 + score * 6);
+  const p = score / 100;
+  const steps = Math.max(2, Math.round(p * 7));
+  for (let i = 0; i < steps; i++) tone(SCALE[Math.min(9, 2 + i)]!, i * 0.03, 0.1, 'triangle', 0.6);
+  const at = 0.22; // the wind-up
+  if (p < 0.3) {
+    tone(90, at, 0.12, 'sawtooth', 0.35, 60);
+    tone(80, at + 0.18, 0.1, 'sawtooth', 0.25, 55);
+  } else {
+    tone(110, at, 0.5 + p * 1.3, 'sawtooth', 0.3 + p * 0.4, 160 + score * 9);
+  }
+  if (score >= 97) tone(70, at, 0.5, 'sine', 1.6, 38);
 }

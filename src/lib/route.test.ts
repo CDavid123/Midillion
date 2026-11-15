@@ -4,10 +4,18 @@ import {BIOMES_PER_DAY, routeForDay} from './route';
 const ids = (day: number) => routeForDay(day).map((b) => b.id);
 
 describe('routeForDay', () => {
-  it('has five different biomes', () => {
+  it('has seven different biomes', () => {
     for (let day = 1; day <= 40; day++) {
       expect(ids(day)).toHaveLength(BIOMES_PER_DAY);
       expect(new Set(ids(day)).size).toBe(BIOMES_PER_DAY);
+    }
+  });
+
+  it('starts on the plains and never gets calmer', () => {
+    for (let day = 1; day <= 40; day++) {
+      const route = routeForDay(day);
+      expect(route[0]!.id).toBe('plains');
+      for (let i = 1; i < route.length; i++) expect(route[i]!.interest).toBeGreaterThanOrEqual(route[i - 1]!.interest);
     }
   });
 
@@ -15,8 +23,11 @@ describe('routeForDay', () => {
     expect(ids(7)).toEqual(ids(7));
   });
 
-  it('changes from one day to the next', () => {
-    for (let day = 1; day < 60; day++) expect(ids(day)).not.toEqual(ids(day + 1));
+  it('mostly changes from one day to the next', () => {
+    let same = 0;
+    for (let day = 1; day < 60; day++) if (ids(day).join() === ids(day + 1).join()) same++;
+    expect(same).toBeLessThanOrEqual(8);
+    expect(new Set(Array.from({length: 60}, (_, d) => ids(d + 1).join())).size).toBeGreaterThanOrEqual(15);
   });
 
   it('handles odd input', () => {

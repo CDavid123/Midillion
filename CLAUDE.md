@@ -1,6 +1,6 @@
 # Midillion
 
-A daily 8-bit web game: five prompts a day ("Name a famous scientist"), you type the AVERAGE answer, known but not the most obvious and not the most niche, and your score launches you sideways through parallax biomes. Solo project by David, with Claude as the main collaborator. Design: `docs/superpowers/specs/2026-11-15-midillion-design.md`. Plans: `docs/superpowers/plans/`. Vault note: `Projects/Midillion.md` in the Obsidian vault.
+A daily 8-bit web game: seven prompts a day ("Name a famous scientist"), you type the AVERAGE answer, known but not the most obvious and not the most niche, and your score launches you sideways through parallax biomes. Solo project by David, with Claude as the main collaborator. Design: `docs/superpowers/specs/2026-11-15-midillion-design.md`. Plans: `docs/superpowers/plans/`. Vault note: `Projects/Midillion.md` in the Obsidian vault.
 
 ## Hard rules
 - **Shares nothing with Whereish or Hueish** (David's rule for his games): no sprites, sky, fonts (not Jersey 10, Pixelify Sans or Silkscreen), sounds, share image, palette, theme or word lists. Only the 8-bit idea. `node_modules` was hard-linked from `~/Projects/Hueish` (dependencies only); do not run `npm install` here without checking it will not write through to shared files.

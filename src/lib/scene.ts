@@ -54,7 +54,7 @@ function disc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number):
 
 export type Traveller = {thrust: number; tick: number; speed: number};
 
-function drawSky(ctx: CanvasRenderingContext2D, biome: Biome, w: number, h: number, u: number, offset: number, tick: number): void {
+function drawSky(ctx: CanvasRenderingContext2D, biome: Biome, w: number, h: number, u: number, offset: number, tick: number, richness: number): void {
   const bandH = Math.ceil(h / SKY_BANDS);
   for (let b = 0; b < SKY_BANDS; b++) {
     ctx.fillStyle = mix(biome.sky[0], biome.sky[1], b / (SKY_BANDS - 1));
@@ -77,7 +77,7 @@ function drawSky(ctx: CanvasRenderingContext2D, biome: Biome, w: number, h: numb
 
   // Shaded clouds drifting slowly.
   const span = w + 90 * u;
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 2 + Math.round(3 * richness); k++) {
     const x = Math.round(wrap(k * 131 * u - offset * 0.06, span)) - 45 * u;
     const y = Math.round(h * (0.07 + (k % 3) * 0.075));
     ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
@@ -90,7 +90,7 @@ function drawSky(ctx: CanvasRenderingContext2D, biome: Biome, w: number, h: numb
 
   // Birds crossing the sky, flapping.
   ctx.fillStyle = 'rgba(42, 42, 58, 0.7)';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 1 + Math.round(3 * richness); i++) {
     const bx = Math.round(wrap(w * (0.15 + i * 0.27) - offset * (0.16 + i * 0.03), w + 40 * u)) - 20 * u;
     const by = Math.round(h * (0.15 + i * 0.045) + Math.sin(tick * 0.03 + i * 2) * 3 * u);
     const up = Math.floor(tick / 8 + i) % 2 === 0;
@@ -100,7 +100,7 @@ function drawSky(ctx: CanvasRenderingContext2D, biome: Biome, w: number, h: numb
   }
 
   // Light rays falling through the scene in biomes with trees or mist.
-  if (biome.rays) {
+  if (biome.rays && richness >= 0.5) {
     for (let r = 0; r < 3; r++) {
       const x0 = w * (0.2 + 0.27 * r) - wrap(offset * 0.04, 40 * u);
       ctx.fillStyle = 'rgba(255, 250, 220, 0.07)';
@@ -120,8 +120,8 @@ function propColors(biome: Biome, layer: number): PropColors {
   };
 }
 
-function drawHills(ctx: CanvasRenderingContext2D, biome: Biome, offset: number, w: number, h: number, u: number): void {
-  const slope = Math.max(1, h / DESIGN_H);
+function drawHills(ctx: CanvasRenderingContext2D, biome: Biome, offset: number, w: number, h: number, u: number, richness: number): void {
+  const slope = Math.max(0.5, h / DESIGN_H) * (0.55 + 0.45 * richness);
   for (let layer = 0; layer < 4; layer++) {
     const p = profile(biome, layer);
     const shift = Math.floor(offset * LAYER_SPEED[layer]!);
@@ -143,7 +143,7 @@ function drawHills(ctx: CanvasRenderingContext2D, biome: Biome, offset: number, 
     }
 
     // Scenery standing on this layer's ridge.
-    const count = PROP_COUNT[layer]!;
+    const count = PROP_COUNT[layer]! > 0 ? Math.max(1, Math.round(PROP_COUNT[layer]! * (0.2 + 0.8 * richness))) : 0;
     if (count > 0) {
       const colors = propColors(biome, layer);
       const k = Math.max(1, Math.round(u * PROP_SCALE[layer]!));
@@ -212,6 +212,33 @@ function drawBlades(ctx: CanvasRenderingContext2D, biome: Biome, offset: number,
   }
 }
 
+// Everything behind the traveller: sky, hills with scenery, ground. Returns where the ground starts.
+export function drawBack(ctx: CanvasRenderingContext2D, biome: Biome, richness: number, offset: number, w: number, h: number, tick: number): number {
+  ctx.imageSmoothingEnabled = false;
+  const u = Math.max(1, Math.round(h / DESIGN_H));
+  const ground = Math.max(10, Math.round(h * 0.15));
+  drawSky(ctx, biome, w, h, u, offset, tick, richness);
+  drawHills(ctx, biome, offset, w, h, u, richness);
+  return drawGround(ctx, biome, offset, w, h, u, ground);
+}
+
+// Everything in front of the traveller: foreground grass and the weather.
+export function drawFront(ctx: CanvasRenderingContext2D, biome: Biome, richness: number, offset: number, w: number, h: number, tick: number): void {
+  const u = Math.max(1, Math.round(h / DESIGN_H));
+  drawBlades(ctx, biome, offset, w, h, u);
+  drawParticles(ctx, biome.particles, biome.accent, offset, tick, w, h, u, richness);
+}
+
+export function groundTopFor(h: number): number {
+  return h - Math.max(10, Math.round(h * 0.15));
+}
+
+export function drawTravellerOn(ctx: CanvasRenderingContext2D, w: number, h: number, traveller: Traveller): void {
+  const s = Math.max(1, Math.round(h / DESIGN_H));
+  drawCreature(ctx, Math.round(w * 0.2), groundTopFor(h) - (CREATURE_H - 3) * s, traveller.thrust, traveller.tick, s, traveller.speed);
+}
+
+// The whole picture in one go (used by tests and when nothing is changing): back, traveller, front.
 export function drawScene(
   ctx: CanvasRenderingContext2D,
   biome: Biome,
@@ -219,21 +246,10 @@ export function drawScene(
   w: number,
   h: number,
   traveller?: Traveller,
+  richness = 1,
 ): void {
-  ctx.imageSmoothingEnabled = false;
-  const u = Math.max(1, Math.round(h / DESIGN_H));
-  const ground = Math.max(10, Math.round(h * 0.15));
   const tick = traveller?.tick ?? Math.floor(offset);
-
-  drawSky(ctx, biome, w, h, u, offset, tick);
-  drawHills(ctx, biome, offset, w, h, u);
-  const groundTop = drawGround(ctx, biome, offset, w, h, u, ground);
-
-  if (traveller) {
-    const s = u; // the traveller's pixel size
-    drawCreature(ctx, Math.round(w * 0.2), groundTop - (CREATURE_H - 3) * s, traveller.thrust, traveller.tick, s, traveller.speed);
-  }
-
-  drawBlades(ctx, biome, offset, w, h, u);
-  drawParticles(ctx, biome.particles, biome.accent, offset, tick, w, h, u);
+  drawBack(ctx, biome, richness, offset, w, h, tick);
+  if (traveller) drawTravellerOn(ctx, w, h, traveller);
+  drawFront(ctx, biome, richness, offset, w, h, tick);
 }

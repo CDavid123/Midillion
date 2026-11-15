@@ -1,6 +1,6 @@
-// One prompt, shown inside the game world: the scenery fills the screen, small cards float on it (distance,
-// progress, sound and quit), the question is a card in the middle, and the answer bar sits at the bottom.
-// After an answer only the band and the push are shown; the full ranking is kept for the end of the round.
+// One prompt, shown inside the game world. The question card and the answer bar are there only while a question is
+// being answered. After an answer they disappear while the traveller is pushed along; then a verdict card shows an
+// icon, a name for the answer and the points; then the next biome slides in and the next question appears.
 
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
@@ -11,12 +11,15 @@ import {VStack} from '@astryxdesign/core/VStack';
 import type {Biome} from '../data/biomes';
 import {totalDistance} from '../lib/game';
 import type {Action, GameState} from '../lib/game';
-import {distanceFor, FEEDBACK} from '../lib/score';
+import {distanceFor} from '../lib/score';
 import {reveal, submit as submitSound} from '../lib/sound';
+import {verdictFor} from '../lib/verdict';
 import {Meters} from './Meters';
-import {Scene} from './Scene';
+import {PixelIcon} from './PixelIcon';
+import {Scene, TRAVEL_MS} from './Scene';
 
-export const TRIP_METRES = 5000; // the end of the track: five perfect answers
+export const FLY_MS = 2100; // how long the push sideways lasts before the verdict appears
+const METRES_PER_PROMPT = 1000; // a perfect answer carries you this far
 
 type Props = {
   state: GameState;
@@ -28,8 +31,11 @@ type Props = {
   onQuit: () => void;
 };
 
+type Phase = 'ask' | 'flying' | 'verdict' | 'travel';
+
 export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggleMute, onQuit}: Props) {
   const [input, setInput] = useState('');
+  const [phase, setPhase] = useState<Phase>('ask');
   const world = useRef<HTMLElement>(null);
   const i = state.current;
   const total = state.prompts.length;
@@ -38,26 +44,35 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
   const pending = state.pending;
   const isLast = i === total - 1;
   const distance = totalDistance(state);
+  const richness = total > 1 ? i / (total - 1) : 1;
 
   const burst = useMemo(() => (result ? {id: i + 1, power: result.score / 100} : null), [i, result]);
+  const verdict = result ? verdictFor(result) : null;
 
-  // Keep keyboard focus where the player needs it: the box while typing, the main button after each step.
-  // The move waits a moment: if it happened at once, the same Enter key press that sent the answer would also
-  // press the button that just received focus.
+  // An answer was given: hide the question and fly, then show the verdict.
+  useEffect(() => {
+    if (!result) return;
+    if (result.score > 0) reveal(result.score);
+    if (isStill) {
+      setPhase('verdict');
+      return;
+    }
+    setPhase('flying');
+    const id = setTimeout(() => setPhase('verdict'), result.score > 0 ? FLY_MS : 600);
+    return () => clearTimeout(id);
+  }, [result, isStill]);
+
+  // Keep keyboard focus where the player needs it. The move waits a moment: if it happened at once, the same Enter key
+  // press that sent the answer would also press the button that just received focus.
   useEffect(() => {
     const el = world.current;
     if (!el) return;
     const id = setTimeout(() => {
-      if (result || pending) el.querySelector<HTMLElement>('.mid-card [data-variant="primary"]')?.focus({preventScroll: true});
-      else el.querySelector<HTMLElement>('.mid-bar input')?.focus({preventScroll: true});
+      if (phase === 'verdict' || pending) el.querySelector<HTMLElement>('.mid-card [data-variant="primary"]')?.focus({preventScroll: true});
+      else if (phase === 'ask') el.querySelector<HTMLElement>('.mid-bar input')?.focus({preventScroll: true});
     }, 150);
     return () => clearTimeout(id);
-  }, [result, pending]);
-
-  // A sound for the reveal.
-  useEffect(() => {
-    if (result && result.score > 0) reveal(result.score);
-  }, [result]);
+  }, [phase, pending]);
 
   const send = () => {
     if (!input.trim()) return;
@@ -65,9 +80,23 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
     dispatch({type: 'submit', input});
   };
 
+  const next = () => {
+    setInput('');
+    dispatch({type: 'next'});
+    if (isLast) return;
+    if (isStill) {
+      setPhase('ask');
+      return;
+    }
+    setPhase('travel');
+    setTimeout(() => setPhase('ask'), TRAVEL_MS);
+  };
+
+  const asking = phase === 'ask' && !result;
+
   return (
     <main className="mid-world" ref={world}>
-      <Scene biome={biome} isStill={isStill} withTraveller burst={burst} />
+      <Scene biome={biome} richness={richness} isStill={isStill} withTraveller burst={burst} />
 
       <header className="mid-hud">
         <div className="mid-hudcard">
@@ -98,68 +127,62 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
 
       <div className="mid-track" aria-hidden="true">
         <span className="mid-track-line" />
-        {[0, 1, 2, 3, 4, 5].map((k) => (
-          <span key={k} className="mid-track-tick" style={{left: `${(k / 5) * 100}%`}}>
+        {Array.from({length: total + 1}, (_, k) => (
+          <span key={k} className="mid-track-tick" style={{left: `${(k / total) * 100}%`}}>
             {k === 0 ? '0' : `${k}k`}
           </span>
         ))}
-        <span className="mid-track-dot" style={{left: `${Math.min(100, (distance / TRIP_METRES) * 100)}%`}} />
+        <span className="mid-track-dot" style={{left: `${Math.min(100, (distance / (total * METRES_PER_PROMPT)) * 100)}%`}} />
       </div>
 
-      <section className="mid-card" aria-label="Prompt">
-        <VStack gap={4} align="start">
-          <span className="mid-kicker">{biome.name}</span>
-          <h1 className="mid-prompt">{prompt.text}</h1>
-
-          {!result && !pending && (
-            <Text color="secondary" type="supporting">
-              ▶ the answer in the middle flies furthest ▶
-            </Text>
-          )}
-
-          {!result && pending && (
-            <VStack gap={4} align="start" width="100%">
-              <Text type="large" aria-live="polite">
-                {pending.match.kind === 'close'
-                  ? `Did you mean "${pending.match.name}"?`
-                  : `"${pending.input}" is not on our list, so it counts as niche. Keep it?`}
+      {asking && (
+        <section className="mid-card" data-pop aria-label="Question">
+          <VStack gap={4} align="start">
+            <span className="mid-kicker">{biome.name}</span>
+            <h1 className="mid-prompt">{prompt.text}</h1>
+            {!pending && (
+              <Text color="secondary" type="supporting">
+                ▶ the answer in the middle flies furthest ▶
               </Text>
-              <HStack gap={3}>
-                <Button variant="primary" size="lg" label={pending.match.kind === 'close' ? 'Yes, that one' : 'Keep it'} onClick={() => dispatch({type: 'confirm'})} />
-                <Button variant="secondary" size="lg" label="Change it" onClick={() => dispatch({type: 'change'})} />
-              </HStack>
-            </VStack>
-          )}
+            )}
+            {pending && (
+              <VStack gap={4} align="start" width="100%">
+                <Text type="large" aria-live="polite">
+                  {pending.match.kind === 'close'
+                    ? `Did you mean "${pending.match.name}"?`
+                    : `"${pending.input}" is not on our list, so it counts as niche. Keep it?`}
+                </Text>
+                <HStack gap={3}>
+                  <Button variant="primary" size="lg" label={pending.match.kind === 'close' ? 'Yes, that one' : 'Keep it'} onClick={() => dispatch({type: 'confirm'})} />
+                  <Button variant="secondary" size="lg" label="Change it" onClick={() => dispatch({type: 'change'})} />
+                </HStack>
+              </VStack>
+            )}
+          </VStack>
+        </section>
+      )}
 
-          {result && (
-            <VStack gap={3} align="start" width="100%">
-              <Text type="large" weight="semibold" aria-live="polite">
-                {result.input === '' ? 'Passed. No push this time.' : FEEDBACK[result.band]}
-              </Text>
-              <Text color="secondary">
-                {result.score} points, +{distanceFor(result.score)} m
-                {result.input !== '' && result.name ? ` · you said ${result.name}` : result.input !== '' ? ` · you said ${result.input}` : ''}
-              </Text>
-              <Button
-                variant="primary"
-                size="lg"
-                label={isLast ? 'See your trip' : 'Next prompt'}
-                onClick={() => {
-                  setInput('');
-                  dispatch({type: 'next'});
-                }}
-              />
-            </VStack>
-          )}
-        </VStack>
-      </section>
-
-      {!result && !pending && (
-        <div className="mid-bar">
+      {asking && !pending && (
+        <div className="mid-bar" data-pop>
           <TextInput label="Your answer" isLabelHidden value={input} onChange={setInput} onEnter={send} size="lg" placeholder="Type one answer…" />
           <Button variant="secondary" size="lg" label="Pass" onClick={() => dispatch({type: 'pass'})} />
           <Button variant="primary" size="lg" label="Launch" isDisabled={!input.trim()} onClick={send} />
         </div>
+      )}
+
+      {phase === 'verdict' && result && verdict && (
+        <section className="mid-card mid-verdict" data-pop role="status" aria-label="Verdict">
+          <PixelIcon icon={verdict.icon} />
+          <span className="mid-verdict-name">{verdict.name}</span>
+          <span className="mid-verdict-points">
+            {result.score} points · +{distanceFor(result.score)} m
+          </span>
+          <Text color="secondary" type="supporting">
+            {verdict.hint}
+            {result.input !== '' ? ` You said ${result.name ?? result.input}.` : ''}
+          </Text>
+          <Button variant="primary" size="lg" label={isLast ? 'See your trip' : 'Next prompt'} onClick={next} />
+        </section>
       )}
     </main>
   );

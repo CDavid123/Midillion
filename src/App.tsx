@@ -9,14 +9,15 @@ import {reduce, startGame} from './lib/game';
 import {routeForDay} from './lib/route';
 import {isMuted, setMuted, unlock} from './lib/sound';
 
-// CP2 plays a fixed day with the first five prompts; CP3 makes the day and the prompts follow the date.
+// CP2 plays a fixed day with the first seven prompts; CP3 makes the day and the prompts follow the date.
 const DAY = 1;
+const PROMPTS_PER_DAY = 7;
 
 const prefersStill = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function App() {
   const [playing, setPlaying] = useState(false);
-  const [state, dispatch] = useReducer(reduce, undefined, () => startGame(PROMPTS.slice(0, 5)));
+  const [state, dispatch] = useReducer(reduce, undefined, () => startGame(PROMPTS.slice(0, PROMPTS_PER_DAY)));
   const [muted, setMutedState] = useState(isMuted());
   const route = routeForDay(DAY);
   const isStill = prefersStill();
@@ -44,7 +45,6 @@ export function App() {
         <EndScreen state={state} route={route} isStill={isStill} onAgain={() => window.location.reload()} />
       ) : (
         <PromptScreen
-          key={state.current}
           state={state}
           dispatch={dispatch}
           biome={biome}

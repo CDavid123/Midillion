@@ -11,7 +11,7 @@ type Props = {biome: Biome; isStill: boolean; isMuted: boolean; onToggleMute: ()
 export function TitleScreen({biome, isStill, isMuted, onToggleMute, onPlay}: Props) {
   return (
     <main className="mid-world">
-      <Scene biome={biome} isStill={isStill} withTraveller />
+      <Scene biome={biome} richness={0.2} isStill={isStill} withTraveller />
       <div className="mid-hud">
         <span />
         <span />

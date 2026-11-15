@@ -14,7 +14,7 @@ type Props = {state: GameState; route: readonly Biome[]; isStill: boolean; onAga
 export function EndScreen({state, route, isStill, onAgain}: Props) {
   return (
     <main className="mid-world">
-      <Scene biome={route[route.length - 1]!} isStill={isStill} withTraveller />
+      <Scene biome={route[route.length - 1]!} richness={1} isStill={isStill} withTraveller />
       <section className="mid-card mid-card-end" aria-label="Your trip">
         <VStack gap={4} align="start">
           <span className="mid-kicker">Trip over · {totalScore(state)} points</span>

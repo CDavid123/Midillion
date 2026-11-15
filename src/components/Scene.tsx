@@ -14,7 +14,7 @@ type Props = {biome: Biome; isStill: boolean; withTraveller?: boolean; burst?: B
 const SPEED = 14; // drawing pixels per second when cruising
 const BURST_SPEED = 150; // extra pixels per second at full power
 const BURST_MS = 1500; // how long a burst takes to fade to about a third
-const PIXEL = 4.5; // roughly how many screen pixels one drawing pixel covers
+const PIXEL = 3; // roughly how many screen pixels one drawing pixel covers (smaller means finer)
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -35,8 +35,8 @@ export function Scene({biome, isStill, withTraveller = false, burst = null}: Pro
     const measure = () => {
       const box = el.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) return;
-      const w = clamp(Math.round(box.width / PIXEL), 140, 360);
-      setSize({w, h: clamp(Math.round((w * box.height) / box.width), 90, 400)});
+      const w = clamp(Math.round(box.width / PIXEL), 150, 520);
+      setSize({w, h: clamp(Math.round((w * box.height) / box.width), 110, 560)});
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -48,7 +48,7 @@ export function Scene({biome, isStill, withTraveller = false, burst = null}: Pro
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     if (isStill) {
-      drawScene(ctx, biome, 0, size.w, size.h, withTraveller ? {thrust: 0, tick: 0} : undefined);
+      drawScene(ctx, biome, 0, size.w, size.h, withTraveller ? {thrust: 0, tick: 0, speed: 0} : undefined);
       return;
     }
     let frame = 0;
@@ -59,9 +59,10 @@ export function Scene({biome, isStill, withTraveller = false, burst = null}: Pro
       if (!document.hidden) {
         const b = burstRef.current;
         const extra = b ? b.power * Math.exp(-(now - b.start) / BURST_MS) : 0;
+        const speed = Math.min(1, extra);
         offset += ((now - last) / 1000) * (SPEED + BURST_SPEED * extra);
         tick += 1;
-        drawScene(ctx, biome, offset, size.w, size.h, withTraveller ? {thrust: extra > 0.03 ? extra : 0, tick} : undefined);
+        drawScene(ctx, biome, offset, size.w, size.h, withTraveller ? {thrust: extra > 0.03 ? extra : 0, tick, speed} : undefined);
       }
       last = now;
       frame = requestAnimationFrame(loop);

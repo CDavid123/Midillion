@@ -3,17 +3,17 @@
 
 import {mulberry32} from './rng';
 
-const CONTROL_STEP = 12; // columns between random control points
+const DEFAULT_STEP = 12; // columns between random control points
 const MAX_STEP = 2; // largest allowed height change between neighbouring columns
 
-export function terrainProfile(seed: number, length: number, base: number, amplitude: number): number[] {
+export function terrainProfile(seed: number, length: number, base: number, amplitude: number, step = DEFAULT_STEP): number[] {
   const random = mulberry32(seed);
-  const points = Math.max(2, Math.ceil(length / CONTROL_STEP));
+  const points = Math.max(2, Math.ceil(length / step));
   const control = Array.from({length: points}, () => (random() * 2 - 1) * amplitude);
 
   // Smooth interpolation between control points, wrapping round so the ends meet.
   const heights = Array.from({length}, (_, x) => {
-    const position = x / CONTROL_STEP;
+    const position = x / step;
     const i = Math.floor(position);
     const t = position - i;
     const a = control[i % points]!;

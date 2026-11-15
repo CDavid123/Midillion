@@ -35,6 +35,7 @@ type Phase = 'ask' | 'flying' | 'verdict' | 'travel';
 
 export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggleMute, onQuit}: Props) {
   const [input, setInput] = useState('');
+  const [hop, setHop] = useState(0);
   const [phase, setPhase] = useState<Phase>('ask');
   const world = useRef<HTMLElement>(null);
   const i = state.current;
@@ -96,7 +97,7 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
 
   return (
     <main className="mid-world" ref={world}>
-      <Scene biome={biome} richness={richness} isStill={isStill} withTraveller burst={burst} />
+      <Scene biome={biome} richness={richness} isStill={isStill} withTraveller burst={burst} charge={asking && !pending ? Math.min(1, input.length / 10) : 0} hop={hop} />
 
       <header className="mid-hud">
         <div className="mid-hudcard">
@@ -164,7 +165,7 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
 
       {asking && !pending && (
         <div className="mid-bar" data-pop>
-          <TextInput label="Your answer" isLabelHidden value={input} onChange={setInput} onEnter={send} size="lg" placeholder="Type one answer…" />
+          <TextInput label="Your answer" isLabelHidden value={input} onChange={(v) => { setInput(v); setHop((n) => n + 1); }} onEnter={send} size="lg" placeholder="Type one answer…" />
           <Button variant="secondary" size="lg" label="Pass" onClick={() => dispatch({type: 'pass'})} />
           <Button variant="primary" size="lg" label="Launch" isDisabled={!input.trim()} onClick={send} />
         </div>

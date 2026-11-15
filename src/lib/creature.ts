@@ -66,15 +66,24 @@ function drawRows(ctx: CanvasRenderingContext2D, rows: readonly string[], x: num
 }
 
 // `x` and `y` are the sprite's top left corner, `s` makes each sprite pixel an s by s block, `thrust` is 0 to 1.
-export function drawCreature(ctx: CanvasRenderingContext2D, x: number, y: number, thrust: number, tick: number, s: number, speed = 0): void {
-  const pose = poseAt(thrust, tick, speed);
+export function drawCreature(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  thrust: number,
+  tick: number,
+  s: number,
+  speed = 0,
+  opts: {stepTick?: number; shadowY?: number} = {},
+): void {
+  const pose = poseAt(thrust, opts.stepTick ?? tick, speed);
   const hover = pose === 'fly' ? -Math.round(Math.abs(Math.sin(tick / 6)) * 2) * s : 0;
   const top = y + hover;
 
   // A soft shadow on the ground (smaller while flying).
   ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
   const shadowW = pose === 'fly' ? 10 : 14;
-  ctx.fillRect(x + ((CREATURE_W - shadowW) / 2) * s, y + (CREATURE_H - 1) * s + s, shadowW * s, s);
+  ctx.fillRect(x + ((CREATURE_W - shadowW) / 2) * s, opts.shadowY ?? y + (CREATURE_H - 1) * s + s, shadowW * s, s);
 
   // The thruster pack on the back, then the body and legs.
   drawRows(ctx, PACK, x - 3 * s, top + 5 * s, s);

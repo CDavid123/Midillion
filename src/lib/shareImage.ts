@@ -3,7 +3,7 @@
 
 import type {Biome} from '../data/biomes';
 import {ICON_SIZE, iconPixels} from './icons';
-import {drawBack} from './scene';
+import {composeStatic, domSurface} from './layers';
 import type {IconName} from './verdict';
 
 export const SHARE_W = 1080;
@@ -52,7 +52,7 @@ export async function drawShareImage(input: Input): Promise<Blob> {
   if (!offCtx) throw new Error('No canvas');
   input.route.forEach((biome, i) => {
     offCtx.clearRect(0, 0, off.width, off.height);
-    drawBack(offCtx, biome, n > 1 ? i / (n - 1) : 1, 40 + i * 53, off.width, off.height, 0);
+    composeStatic(offCtx, domSurface, biome, n > 1 ? i / (n - 1) : 1, 40 + i * 53, off.width, off.height);
     ctx.drawImage(off, stripX + i * sliceW, stripY, sliceW, stripH);
   });
   ctx.strokeStyle = INK;

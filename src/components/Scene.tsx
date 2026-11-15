@@ -1,136 +1,111 @@
 // The scrolling world that fills the screen (agreed exception: Astryx has no component for a drawn scene), with the
-// traveller on it. It is decoration, so it is hidden from screen readers. The world never stops scrolling gently; it
-// speeds up with a flame when `burst` is set. When the biome changes, the new biome slides in from the right while the
-// world rushes past. It stops when motion is off and pauses in a hidden tab.
+// traveller on it. It is decoration, so it is hidden from screen readers. The art is built once and slid along each
+// frame, so it is smooth. Idle, the world only creeps. A launch (`burst`) eases the world up to a rush with speed streaks
+// and a big flame, then eases it back down. The traveller hops as you type and when you tap the world.
 
 import {useEffect, useRef, useState} from 'react';
 import type {Biome} from '../data/biomes';
-import {drawBack, drawFront, drawTravellerOn} from '../lib/scene';
+import {domSurface} from '../lib/layers';
+import {TRANSITION_MS, World} from '../lib/world';
 
-/** `power` is 0 to 1; a new `id` starts a new burst of speed that dies away. */
+/** `power` is 0 to 1; a new `id` starts a new launch. */
 export type Burst = {id: number; power: number};
 
-type Props = {biome: Biome; richness: number; isStill: boolean; withTraveller?: boolean; burst?: Burst | null};
+type Props = {
+  biome: Biome;
+  richness: number;
+  isStill: boolean;
+  withTraveller?: boolean;
+  burst?: Burst | null;
+  /** 0 to 1: how much of an answer has been typed; the flame warms up as it grows. */
+  charge?: number;
+  /** A number that goes up each time the player types; each change makes the traveller hop. */
+  hop?: number;
+};
 
-export const TRAVEL_MS = 1800; // how long the next biome takes to slide in
+export const TRAVEL_MS = TRANSITION_MS;
 
-const SPEED = 14; // drawing pixels per second when cruising
-const BURST_SPEED = 150; // extra pixels per second at full power
-const TRAVEL_BOOST = 0.55; // how fast the world rushes past while the next biome slides in (a share of a full burst)
-const BURST_MS = 1500; // how long a burst takes to fade to about a third
-const PIXEL = 3; // roughly how many screen pixels one drawing pixel covers (smaller means finer)
+const CRUISE = 34; // screen pixels per second when idle: the world only creeps
+const FLY_SPEED = 1500; // extra pixels per second at the start of a full-power launch
+const TRAVEL_SPEED = 700; // how fast the world rushes while the next biome slides in
+const FLY_MS = 1500; // how long a launch takes to fade to about a third
+const HOP_POWER = 520;
+const TAP_POWER = 900;
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-type Look = {biome: Biome; richness: number};
-
-export function Scene({biome, richness, isStill, withTraveller = false, burst = null}: Props) {
+export function Scene({biome, richness, isStill, withTraveller = false, burst = null, charge = 0, hop = 0}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [size, setSize] = useState({w: 240, h: 135});
+  const world = useRef<World | null>(null);
   const burstRef = useRef<{power: number; start: number} | null>(null);
-  const offsetRef = useRef(0);
-  const tickRef = useRef(0);
-  const target = useRef<Look>({biome, richness});
-  const transition = useRef<{from: Look; start: number} | null>(null);
+  const chargeRef = useRef(0);
+  chargeRef.current = charge;
+  const [size, setSize] = useState(0); // a counter that changes when the screen size does, to redraw
 
-  // A new burst starts when its id changes.
+  // The world and its size.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const w = new World(domSurface, {biome, richness});
+    world.current = w;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return;
+      el.width = Math.round(box.width);
+      el.height = Math.round(box.height);
+      w.resize(el.width, el.height);
+      setSize((n) => n + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A new biome slides in over the old one.
+  useEffect(() => {
+    world.current?.setLook({biome, richness}, performance.now());
+  }, [biome, richness]);
+
+  // The traveller hops as the player types.
+  useEffect(() => {
+    if (hop > 0) world.current?.jump(HOP_POWER);
+  }, [hop]);
+
+  // A new launch.
   useEffect(() => {
     if (burst) burstRef.current = {power: burst.power, start: performance.now()};
   }, [burst?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A new biome slides in over the old one.
-  useEffect(() => {
-    const previous = target.current;
-    if (previous.biome.id !== biome.id && !isStill) transition.current = {from: previous, start: performance.now()};
-    target.current = {biome, richness};
-  }, [biome, richness, isStill]);
-
-  // Keep the drawing's size in step with the screen: always about PIXEL screen pixels per drawing pixel.
   useEffect(() => {
     const el = canvas.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => {
-      const box = el.getBoundingClientRect();
-      if (box.width <= 0 || box.height <= 0) return;
-      const w = clamp(Math.round(box.width / PIXEL), 150, 520);
-      setSize({w, h: clamp(Math.round((w * box.height) / box.width), 110, 560)});
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const ctx = canvas.current?.getContext('2d');
-    if (!ctx) return;
-    const {w, h} = size;
-
-    const paint = (look: Look, offset: number, tick: number, clipFrom: number | null) => {
-      if (clipFrom !== null) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(clipFrom, 0, w - clipFrom, h);
-        ctx.clip();
-      }
-      drawBack(ctx, look.biome, look.richness, offset, w, h, tick);
-      if (clipFrom !== null) ctx.restore();
-    };
-    const paintFront = (look: Look, offset: number, tick: number, clipFrom: number | null) => {
-      if (clipFrom !== null) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(clipFrom, 0, w - clipFrom, h);
-        ctx.clip();
-      }
-      drawFront(ctx, look.biome, look.richness, offset, w, h, tick);
-      if (clipFrom !== null) ctx.restore();
-    };
-
+    const w = world.current;
+    const ctx = el?.getContext('2d');
+    if (!el || !w || !ctx || size === 0) return;
     if (isStill) {
-      const look = target.current;
-      paint(look, 0, 0, null);
-      if (withTraveller) drawTravellerOn(ctx, w, h, {thrust: 0, tick: 0, speed: 0});
-      paintFront(look, 0, 0, null);
+      w.render(ctx, {thrust: 0, withTraveller});
       return;
     }
-
     let frame = 0;
     let last = performance.now();
     const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
       if (!document.hidden) {
         const b = burstRef.current;
-        const burstExtra = b ? b.power * Math.exp(-(now - b.start) / BURST_MS) : 0;
-        const t = transition.current;
-        const progress = t ? clamp((now - t.start) / TRAVEL_MS, 0, 1) : 1;
-        if (t && progress >= 1) transition.current = null;
-        const extra = Math.max(burstExtra, t ? TRAVEL_BOOST : 0);
-        offsetRef.current += ((now - last) / 1000) * (SPEED + BURST_SPEED * extra);
-        tickRef.current += 1;
-        const offset = offsetRef.current;
-        const tick = tickRef.current;
-        const edge = Math.round(w * (1 - progress)); // the new biome fills everything to the right of this
-
-        if (t && progress < 1) {
-          paint(t.from, offset, tick, null);
-          paint(target.current, offset, tick, edge);
-        } else {
-          paint(target.current, offset, tick, null);
-        }
-        if (withTraveller) drawTravellerOn(ctx, w, h, {thrust: burstExtra > 0.03 ? burstExtra : 0, tick, speed: Math.min(1, extra)});
-        if (t && progress < 1) {
-          paintFront(t.from, offset, tick, null);
-          paintFront(target.current, offset, tick, edge);
-        } else {
-          paintFront(target.current, offset, tick, null);
-        }
+        const fade = b ? Math.exp(-Math.max(0, now - b.start) / FLY_MS) : 0;
+        // Even a poor answer gives a clear push; a perfect one gives a much bigger one.
+        const launch = b ? (0.3 + 0.7 * b.power) * fade : 0;
+        const travelling = w.transitioning;
+        const target = CRUISE + Math.max(launch * FLY_SPEED, travelling ? TRAVEL_SPEED : 0);
+        w.step(dt, target, now);
+        const thrust = Math.max(launch, travelling ? 0.35 : 0);
+        w.render(ctx, {thrust: thrust > 0.04 ? thrust : chargeRef.current * 0.19, withTraveller});
       }
-      last = now;
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [isStill, size, withTraveller]);
+  }, [isStill, withTraveller, size]);
 
-  return <canvas ref={canvas} className="mid-scene" width={size.w} height={size.h} aria-hidden="true" />;
+  return <canvas ref={canvas} className="mid-scene" aria-hidden="true" onPointerDown={() => world.current?.jump(TAP_POWER)} />;
 }

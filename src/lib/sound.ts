@@ -1,27 +1,18 @@
-// Midillion's own sounds: WebAudio only, written for this game. Silent until the first tap; the mute choice is saved.
-// Notes come from a D minor pentatonic scale.
+// Midillion's own sounds: WebAudio only, written for this game. Silent until the first tap; the mute choice lives in
+// the settings. Notes come from a D minor pentatonic scale.
 
-const KEY = 'midillion-muted';
+import {loadSettings, saveSettings} from './settings';
+import type {Store} from './settings';
+
 const MASTER = 0.2;
 const SCALE = [147, 175, 196, 220, 262, 294, 349, 392, 440, 523]; // D3 F3 G3 A3 C4 D4 F4 G4 A4 C5
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
-const defaultStore = (): Store | null => (typeof localStorage !== 'undefined' ? localStorage : null);
-
-export function isMuted(store: Store | null = defaultStore()): boolean {
-  try {
-    return store?.getItem(KEY) === '1';
-  } catch {
-    return false;
-  }
+export function isMuted(store?: Store | null): boolean {
+  return !loadSettings(store).sound;
 }
 
-export function setMuted(muted: boolean, store: Store | null = defaultStore()): void {
-  try {
-    store?.setItem(KEY, muted ? '1' : '0');
-  } catch {
-    // Storage can be blocked; the choice then lasts only for this page.
-  }
+export function setMuted(muted: boolean, store?: Store | null): void {
+  saveSettings({...loadSettings(store), sound: !muted}, store);
 }
 
 let ctx: AudioContext | null = null;

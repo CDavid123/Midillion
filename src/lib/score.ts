@@ -1,16 +1,21 @@
-// Scoring. Answers on a prompt are ranked by how popular they are. The middle of the ranking scores 100; the
-// most popular answer and the rarest both score 10, and so does an answer that is not on the list at all.
+// Scoring. Answers on a prompt are ranked by how popular they are (rank 1 is what most people say first). Popularity falls
+// away quickly, so the best answers, the ones everybody knows but few say first, sit around rank 7 whatever the length of
+// the list. The score peaks there and falls off gently on both sides, faster toward the obvious end and slower toward the
+// rare end, so a long list can reward many reasonable answers. An answer not on the list at all scores the minimum.
 
 export type Band = 'obvious' | 'close' | 'middle' | 'niche';
 
 export type Scored = {score: number; band: Band};
 
-// `rank` is 1 for the most popular answer, null for an answer not on the list, `count` is the list length.
-export function scoreRank(rank: number | null, count: number): Scored {
-  if (rank === null || count < 2) return {score: 10, band: 'niche'};
-  const p = (rank - 1) / (count - 1); // 0 = most popular, 1 = rarest on the list
-  const score = Math.round(10 + 90 * (1 - 2 * Math.abs(p - 0.5)));
-  const band: Band = p < 0.15 ? 'obvious' : p > 0.85 ? 'niche' : Math.abs(p - 0.5) <= 0.15 ? 'middle' : 'close';
+export const IDEAL_RANK = 7;
+const WIDTH = 0.8; // how quickly the score falls away from the ideal rank (on a log scale)
+
+// `rank` is 1 for the most popular answer, null for an answer not on the list. `count` is kept for callers that pass it.
+export function scoreRank(rank: number | null, _count?: number): Scored {
+  if (rank === null || rank < 1) return {score: 10, band: 'niche'};
+  const z = Math.log(rank / IDEAL_RANK) / WIDTH;
+  const score = Math.max(10, Math.round(100 * Math.exp(-z * z)));
+  const band: Band = rank <= 3 ? 'obvious' : rank >= 17 ? 'niche' : rank >= 6 && rank <= 10 ? 'middle' : 'close';
   return {score, band};
 }
 
@@ -24,9 +29,7 @@ export const FEEDBACK: Record<Band, string> = {
   niche: 'Too niche: hardly anyone says this.',
 };
 
-// The answers in the middle zone of a ranked list: the ones that score best. Shown only after the round.
+// The answers in the middle zone of a ranked list (ranks 6 to 10): the ones that score best. Shown only after the round.
 export function middleAnswers<T>(answers: readonly T[]): T[] {
-  const n = answers.length;
-  if (n < 2) return [...answers];
-  return answers.filter((_, index) => Math.abs(index / (n - 1) - 0.5) <= 0.15);
+  return answers.slice(5, 10);
 }

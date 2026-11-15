@@ -30,7 +30,7 @@ describe('game', () => {
   });
 
   it('counts an unlisted answer as niche, 10 points, after confirmation', () => {
-    let s = reduce(startGame(five), {type: 'submit', input: 'Lise Meitner'});
+    let s = reduce(startGame(five), {type: 'submit', input: 'Zzyzx Qwerty'});
     expect(s.pending?.match.kind).toBe('none');
     s = reduce(s, {type: 'confirm'});
     expect(s.results[0]).toMatchObject({name: null, rank: null, score: 10, band: 'niche'});

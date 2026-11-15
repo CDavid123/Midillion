@@ -26,6 +26,11 @@ describe('matchAnswer', () => {
     expect(matchAnswer('Marie Sklodowska Curie', answers)).toEqual({kind: 'exact', rank: 3, name: 'Marie Curie'});
   });
 
+  it('treats a plural as the same word', () => {
+    expect(matchAnswer('curies', answers)).toEqual({kind: 'exact', rank: 3, name: 'Marie Curie'});
+    expect(matchAnswer('newtons', answers).kind).toBe('exact');
+  });
+
   it('finds a close match for a small typo and says it is close', () => {
     expect(matchAnswer('Galileio', answers)).toEqual({kind: 'close', rank: 4, name: 'Galileo Galilei'});
     expect(matchAnswer('Isac Newton', answers)).toEqual({kind: 'close', rank: 2, name: 'Isaac Newton'});

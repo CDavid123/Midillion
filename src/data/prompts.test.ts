@@ -9,10 +9,10 @@ describe('PROMPTS', () => {
     for (const p of PROMPTS) expect(p.text).toMatch(/\.$/);
   });
 
-  it('ranks 10 to 20 answers per prompt, each with a name', () => {
+  it('ranks 10 to 120 answers per prompt, each with a name', () => {
     for (const p of PROMPTS) {
-      expect(p.answers.length).toBeGreaterThanOrEqual(10);
-      expect(p.answers.length).toBeLessThanOrEqual(20);
+      expect(p.answers.length).toBeGreaterThanOrEqual(30);
+      expect(p.answers.length).toBeLessThanOrEqual(120);
       for (const answer of p.answers) expect(answer.name.trim().length).toBeGreaterThan(0);
     }
   });

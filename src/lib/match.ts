@@ -9,6 +9,9 @@ export type Match =
   | {kind: 'exact' | 'close'; rank: number; name: string} // rank is 1 for the most popular answer
   | {kind: 'none'};
 
+// Singular and plural count as the same word: "dolphins" is "dolphin".
+export const canon = (s: string): string => (s.length > 3 && s.endsWith('s') && !s.endsWith('ss') ? s.slice(0, -1) : s);
+
 export function editDistance(a: string, b: string): number {
   const row = Array.from({length: b.length + 1}, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -39,7 +42,7 @@ export function matchAnswer(input: string, answers: readonly Answer[]): Match {
     const answer = answers[i]!;
     for (const key of [answer.name, ...answer.aliases].map(normalize)) {
       if (!key) continue;
-      if (key === typed) return {kind: 'exact', rank: i + 1, name: answer.name};
+      if (key === typed || canon(key) === canon(typed)) return {kind: 'exact', rank: i + 1, name: answer.name};
       const distance = editDistance(typed, key);
       if (distance <= allowedTypos(Math.max(typed.length, key.length)) && (!best || distance < best.distance)) {
         best = {rank: i + 1, name: answer.name, distance};

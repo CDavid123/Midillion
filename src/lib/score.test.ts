@@ -1,45 +1,41 @@
 import {describe, expect, it} from 'vitest';
-import {distanceFor, middleAnswers, scoreRank} from './score';
+import {distanceFor, IDEAL_RANK, middleAnswers, scoreRank} from './score';
 
 describe('scoreRank', () => {
-  it('scores the middle of a list 100', () => {
-    expect(scoreRank(6, 11)).toEqual({score: 100, band: 'middle'});
-    expect(scoreRank(2, 3)).toEqual({score: 100, band: 'middle'});
+  it('peaks at the ideal rank', () => {
+    expect(scoreRank(IDEAL_RANK)).toEqual({score: 100, band: 'middle'});
+    for (let r = 1; r <= 60; r++) expect(scoreRank(r).score).toBeLessThanOrEqual(100);
+    expect(scoreRank(7).score).toBeGreaterThan(scoreRank(6).score - 1);
   });
-
-  it('scores the most popular and the rarest 10', () => {
-    expect(scoreRank(1, 12)).toEqual({score: 10, band: 'obvious'});
-    expect(scoreRank(12, 12)).toEqual({score: 10, band: 'niche'});
+  it('scores the most popular answers low and calls them obvious', () => {
+    expect(scoreRank(1)).toEqual({score: 10, band: 'obvious'});
+    expect(scoreRank(2).score).toBeLessThan(25);
+    expect(scoreRank(3).band).toBe('obvious');
+    expect(scoreRank(3).score).toBeLessThan(45);
   });
-
-  it('scores an answer that is not on the list 10, niche', () => {
-    expect(scoreRank(null, 12)).toEqual({score: 10, band: 'niche'});
-  });
-
-  it('is the same on both sides of the middle and rises toward it', () => {
-    expect(scoreRank(4, 11).score).toBe(scoreRank(8, 11).score);
-    expect(scoreRank(3, 11).score).toBeGreaterThan(scoreRank(2, 11).score);
-    expect(scoreRank(5, 11).score).toBeGreaterThan(scoreRank(4, 11).score);
-  });
-
-  it('puts the Romanian example in the middle: rank 6 of 12 scores high', () => {
-    expect(scoreRank(6, 12).score).toBeGreaterThanOrEqual(90);
-    expect(scoreRank(6, 12).band).toBe('middle');
-  });
-
-  it('always gives a whole number from 10 to 100', () => {
-    for (let n = 3; n <= 20; n++) {
-      for (let r = 1; r <= n; r++) {
-        const {score} = scoreRank(r, n);
-        expect(Number.isInteger(score)).toBe(true);
-        expect(score).toBeGreaterThanOrEqual(10);
-        expect(score).toBeLessThanOrEqual(100);
-      }
+  it('gives the middle zone (ranks 6 to 10) at least 80 points', () => {
+    for (let r = 6; r <= 10; r++) {
+      expect(scoreRank(r).band).toBe('middle');
+      expect(scoreRank(r).score).toBeGreaterThanOrEqual(80);
     }
   });
-
-  it('copes with a list too short to rank', () => {
-    expect(scoreRank(1, 1)).toEqual({score: 10, band: 'niche'});
+  it('falls away gently toward the rare end, so a long list still rewards ranks 11 to 16', () => {
+    expect(scoreRank(12).score).toBeGreaterThan(55);
+    expect(scoreRank(12).band).toBe('close');
+    expect(scoreRank(16).score).toBeGreaterThan(30);
+    expect(scoreRank(25).band).toBe('niche');
+    expect(scoreRank(60).score).toBe(10);
+  });
+  it('scores an answer that is not on the list the minimum, niche', () => {
+    expect(scoreRank(null)).toEqual({score: 10, band: 'niche'});
+  });
+  it('always gives a whole number from 10 to 100', () => {
+    for (let r = 1; r <= 80; r++) {
+      const {score} = scoreRank(r);
+      expect(Number.isInteger(score)).toBe(true);
+      expect(score).toBeGreaterThanOrEqual(10);
+      expect(score).toBeLessThanOrEqual(100);
+    }
   });
 });
 
@@ -51,13 +47,9 @@ describe('distanceFor', () => {
 });
 
 describe('middleAnswers', () => {
-  it('returns the answers around the centre of a list', () => {
-    const list = Array.from({length: 14}, (_, i) => i + 1);
-    expect(middleAnswers(list)).toEqual([6, 7, 8, 9]);
-  });
-  it('agrees with the score: every middle answer scores at least 70', () => {
-    const n = 14;
-    const list = Array.from({length: n}, (_, i) => i + 1);
-    for (const rank of middleAnswers(list)) expect(scoreRank(rank, n).score).toBeGreaterThanOrEqual(70);
+  it('returns ranks 6 to 10 and agrees with the score', () => {
+    const list = Array.from({length: 40}, (_, i) => i + 1);
+    expect(middleAnswers(list)).toEqual([6, 7, 8, 9, 10]);
+    for (const rank of middleAnswers(list)) expect(scoreRank(rank).band).toBe('middle');
   });
 });

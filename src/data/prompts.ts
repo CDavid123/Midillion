@@ -93,8 +93,9 @@ export const PART_A: readonly Prompt[] = [
 ];
 
 import {PART_B} from './promptsB';
+import {withTails} from './tails';
 
 /** Batch 1: 70 prompts, the first ten days of seven. New batches go in their own files, 70 at a time. */
-export const BATCH_1: readonly Prompt[] = [...PART_A, ...PART_B];
+export const BATCH_1: readonly Prompt[] = withTails([...PART_A, ...PART_B]);
 
 export const PROMPTS = BATCH_1;

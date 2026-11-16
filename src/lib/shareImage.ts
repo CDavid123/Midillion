@@ -1,9 +1,10 @@
-// Draws Midillion's share picture: a strip of the day's seven biomes, the distance, and one icon per prompt.
+// Draws Midillion's share picture: a strip of the seven places the trip reached, the distance, and one icon per prompt.
 // Midillion's own layout.
 
 import type {Biome} from '../data/biomes';
 import {ICON_SIZE, iconPixels} from './icons';
 import {composeStatic, domSurface} from './layers';
+import {biomeIndexAt} from './route';
 import type {IconName} from './verdict';
 
 export const SHARE_W = 1080;
@@ -50,9 +51,13 @@ export async function drawShareImage(input: Input): Promise<Blob> {
   off.height = Math.round(stripH / 3);
   const offCtx = off.getContext('2d');
   if (!offCtx) throw new Error('No canvas');
-  input.route.forEach((biome, i) => {
+  // Slice i is the place you stood after prompt i, so a weak trip stays on the plains and a strong one reaches the wild end.
+  let metres = 0;
+  input.route.forEach((_, i) => {
+    metres += (input.points[i] ?? 0) * 10;
+    const biome = input.route[biomeIndexAt(input.route, metres)]!;
     offCtx.clearRect(0, 0, off.width, off.height);
-    composeStatic(offCtx, domSurface, biome, n > 1 ? i / (n - 1) : 1, 40 + i * 53, off.width, off.height);
+    composeStatic(offCtx, domSurface, biome, Math.min(1, metres / (n * 1000)), 40 + i * 53, off.width, off.height);
     ctx.drawImage(off, stripX + i * sliceW, stripY, sliceW, stripH);
   });
   ctx.strokeStyle = INK;

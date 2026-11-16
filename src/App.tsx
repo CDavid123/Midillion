@@ -13,7 +13,7 @@ import {dayNumber} from './lib/day';
 import {reduce, startGame, totalDistance, totalScore} from './lib/game';
 import {reducedMotion} from './lib/motion';
 import {seededShuffle} from './lib/rng';
-import {routeForDay} from './lib/route';
+import {biomeIndexAt, routeForDay} from './lib/route';
 import {gameFromSave, loadHistory, loadSave, recordDay, writeSave} from './lib/save';
 import type {DayRecord} from './lib/save';
 import {loadSettings, saveSettings} from './lib/settings';
@@ -81,7 +81,7 @@ function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless:
   };
 
   const status: DayStatus = state.finished ? 'done' : state.results.some((r) => r !== null) ? 'partial' : 'new';
-  const biome = route[Math.min(state.current, route.length - 1)]!;
+  const biome = route[biomeIndexAt(route, totalDistance(state))]!;
 
   return (
     <Theme theme={midillionTheme} mode="light">

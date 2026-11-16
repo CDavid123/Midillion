@@ -13,3 +13,8 @@ export function routeForDay(day: number): Biome[] {
   const others = seededShuffle(BIOMES.filter((b) => b !== plains), d * 7919).slice(0, BIOMES_PER_DAY - 1);
   return [plains, ...others.sort((a, b) => a.interest - b.interest)];
 }
+
+/** The biome you stand in after travelling this far: one biome per kilometre, so better answers reach wilder places. */
+export const METRES_PER_BIOME = 1000;
+export const biomeIndexAt = (route: readonly Biome[], metres: number): number =>
+  Math.max(0, Math.min(route.length - 1, Math.floor(metres / METRES_PER_BIOME)));

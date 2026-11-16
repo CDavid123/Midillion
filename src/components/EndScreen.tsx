@@ -14,6 +14,7 @@ import {drawShareImage} from '../lib/shareImage';
 import {verdictFor} from '../lib/verdict';
 import {Countdown} from './Countdown';
 import {PixelIcon} from './PixelIcon';
+import {biomeIndexAt} from '../lib/route';
 import {Scene} from './Scene';
 
 type Props = {state: GameState; route: readonly Biome[]; isStill: boolean; day: number; isTest: boolean; onAgain?: () => void; onDaily?: () => void};
@@ -47,7 +48,7 @@ export function EndScreen({state, route, isStill, day, isTest, onAgain, onDaily}
 
   return (
     <main className="mid-world">
-      <Scene biome={route[route.length - 1]!} richness={1} isStill={isStill} withTraveller />
+      <Scene biome={route[biomeIndexAt(route, distance)]!} richness={Math.min(1, distance / (route.length * 1000))} isStill={isStill} withTraveller />
       <section className="mid-card mid-card-end" aria-label="Your trip">
         <VStack gap={4} align="start">
           <span className="mid-kicker">Trip over · {totalScore(state)} points</span>

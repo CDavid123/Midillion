@@ -17,7 +17,7 @@ import {reveal, submit as submitSound} from '../lib/sound';
 import {verdictFor} from '../lib/verdict';
 import {Meters} from './Meters';
 import {PixelIcon} from './PixelIcon';
-import {Scene, TRAVEL_MS} from './Scene';
+import {Scene} from './Scene';
 
 const SETTLE_MS = 350; // a breath after landing before the verdict appears
 const METRES_PER_PROMPT = 1000; // a perfect answer carries you this far
@@ -32,7 +32,7 @@ type Props = {
   onQuit: () => void;
 };
 
-type Phase = 'ask' | 'flying' | 'verdict' | 'travel';
+type Phase = 'ask' | 'flying' | 'verdict';
 
 export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggleMute, onQuit}: Props) {
   const [input, setInput] = useState('');
@@ -46,7 +46,7 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
   const pending = state.pending;
   const isLast = i === total - 1;
   const distance = totalDistance(state);
-  const richness = total > 1 ? i / (total - 1) : 1;
+  const richness = Math.min(1, distance / (total * METRES_PER_PROMPT));
 
   const gain = result ? distanceFor(result.score) : 0;
   const flight = result && result.score > 0 ? launchProfile(result.score / 100).ms : 0;
@@ -90,13 +90,7 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
   const next = () => {
     setInput('');
     dispatch({type: 'next'});
-    if (isLast) return;
-    if (isStill) {
-      setPhase('ask');
-      return;
-    }
-    setPhase('travel');
-    setTimeout(() => setPhase('ask'), TRAVEL_MS);
+    if (!isLast) setPhase('ask');
   };
 
   const asking = phase === 'ask' && !result;
@@ -146,13 +140,6 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
           <span className="mid-track-you">YOU</span>
         </span>
       </div>
-
-      {phase === 'travel' && (
-        <div className="mid-banner" aria-hidden="true">
-          <span className="mid-kicker">Now entering</span>
-          <span className="mid-banner-name">The {biome.name}</span>
-        </div>
-      )}
 
       {asking && (
         <section className="mid-card" data-pop aria-label="Question">

@@ -7,7 +7,7 @@ import {useEffect, useRef, useState} from 'react';
 import type {Biome} from '../data/biomes';
 import {domSurface} from '../lib/layers';
 import {markersFor} from '../lib/markers';
-import {TRANSITION_MS, World} from '../lib/world';
+import {World} from '../lib/world';
 
 /** `power` is 0 to 1; a new `id` starts a new launch. `from` and `gain` are metres, for the roadside markers. */
 export type Burst = {id: number; power: number; from?: number; gain?: number; goal?: number};
@@ -24,7 +24,6 @@ type Props = {
   hop?: number;
 };
 
-export const TRAVEL_MS = TRANSITION_MS;
 
 const CRUISE = 34; // screen pixels per second when idle: the world only creeps
 const HOP_POWER = 520;

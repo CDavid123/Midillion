@@ -16,9 +16,9 @@ import {Countdown} from './Countdown';
 import {PixelIcon} from './PixelIcon';
 import {Scene} from './Scene';
 
-type Props = {state: GameState; route: readonly Biome[]; isStill: boolean; day: number; isTest: boolean};
+type Props = {state: GameState; route: readonly Biome[]; isStill: boolean; day: number; isTest: boolean; onAgain?: () => void; onDaily?: () => void};
 
-export function EndScreen({state, route, isStill, day, isTest}: Props) {
+export function EndScreen({state, route, isStill, day, isTest, onAgain, onDaily}: Props) {
   const [status, setStatus] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -54,11 +54,17 @@ export function EndScreen({state, route, isStill, day, isTest}: Props) {
           <h1 className="mid-giant" ref={heading} tabIndex={-1}>
             {distance.toLocaleString('en-US')} m
           </h1>
-          <Button variant="primary" size="lg" label="Share" onClick={share} />
+          {onAgain ? (
+            <Button variant="primary" size="lg" label="Play again" onClick={onAgain} />
+          ) : (
+            <Button variant="primary" size="lg" label="Share" onClick={share} />
+          )}
           <Text color="secondary" aria-live="polite">
             {status}
           </Text>
-          {isTest ? (
+          {onAgain ? (
+            <Button variant="secondary" size="lg" label="Back to today" onClick={onDaily} />
+          ) : isTest ? (
             <Button
               variant="secondary"
               size="lg"

@@ -22,6 +22,7 @@ A daily 8-bit web game: seven prompts a day ("Name a famous scientist"), you typ
 - Saved in localStorage: `midillion-save-v1`, `midillion-history-v1`, `midillion-settings-v1` (the old `midillion-muted` is migrated). Every read is defensive.
 - Dialogs (Astryx `Dialog`): How to play, Stats, Settings (sound, motion). Share: `shareImage.ts` draws a 1080 x 1350 strip of the day's seven biomes with the distance and the seven verdict icons; `share.ts` tries share sheet, copy picture, save picture, copy text.
 - **TEMPORARY TEST MODE:** `?day=N` plays day N as a fresh game that never touches saves; **only on localhost or a dev build**. Delete the lines marked `TEMPORARY TEST MODE` in `App.tsx` and the `.mid-testbar` CSS when David says so.
+- **Endless mode** (2026-11-16): the title screen's Endless button plays a random seven from the whole bank except today's seven, replayable, nothing saved, no share (`App.tsx`: `App` keys a `Game` by the endless seed). It can show prompts of future days.
 - Not tested: a real screen reader, a real phone, the sound by ear, the share sheet on a phone, waiting through a real midnight.
 
 

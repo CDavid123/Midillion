@@ -18,12 +18,13 @@ type Props = {
   current: number;
   total: number;
   onPlay: () => void;
+  onEndless: () => void;
   onHowTo: () => void;
   onStats: () => void;
   onSettings: () => void;
 };
 
-export function TitleScreen({biome, isStill, day, streak, status, current, total, onPlay, onHowTo, onStats, onSettings}: Props) {
+export function TitleScreen({biome, isStill, day, streak, status, current, total, onPlay, onEndless, onHowTo, onStats, onSettings}: Props) {
   const mainLabel = status === 'new' ? 'Play' : status === 'partial' ? `Continue: prompt ${current + 1} of ${total}` : 'See your trip';
   return (
     <main className="mid-world">
@@ -40,6 +41,7 @@ export function TitleScreen({biome, isStill, day, streak, status, current, total
           </Text>
           <Button variant="primary" size="lg" label={mainLabel} onClick={onPlay} />
           <HStack gap={2} wrap="wrap">
+            <Button variant="ghost" label="Endless" onClick={onEndless} />
             <Button variant="ghost" label="How to play" onClick={onHowTo} />
             <Button variant="ghost" label="Stats" onClick={onStats} />
             <Button variant="ghost" label="Settings" onClick={onSettings} />

@@ -8,10 +8,11 @@ import {SettingsDialog} from './components/SettingsDialog';
 import {StatsDialog} from './components/StatsDialog';
 import {TitleScreen} from './components/TitleScreen';
 import type {DayStatus} from './components/TitleScreen';
-import {promptsForDay} from './data/daily';
+import {BANK, promptsForDay} from './data/daily';
 import {dayNumber} from './lib/day';
 import {reduce, startGame, totalDistance, totalScore} from './lib/game';
 import {reducedMotion} from './lib/motion';
+import {seededShuffle} from './lib/rng';
 import {routeForDay} from './lib/route';
 import {gameFromSave, loadHistory, loadSave, recordDay, writeSave} from './lib/save';
 import type {DayRecord} from './lib/save';
@@ -31,12 +32,26 @@ function testDayFromUrl(): number | null {
 
 type Dialogs = 'help' | 'stats' | 'settings' | null;
 
+const newSeed = () => 1 + Math.floor(Math.random() * 1e9);
+
+// Endless mode: a random seven from the bank (never today's seven), replayable, nothing saved. `endless` is its seed.
 export function App() {
+  const [endless, setEndless] = useState<number | null>(null);
+  return <Game key={endless ?? 'daily'} endless={endless} onEndless={() => setEndless(newSeed())} onDaily={() => setEndless(null)} />;
+}
+
+function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless: () => void; onDaily: () => void}) {
   const [testDay] = useState(testDayFromUrl);
-  const isTest = testDay !== null;
+  const isEndless = endless !== null;
+  const isTest = testDay !== null || isEndless;
   const [day] = useState(() => testDay ?? dayNumber());
-  const prompts = useMemo(() => promptsForDay(day), [day]);
-  const route = useMemo(() => routeForDay(day), [day]);
+  const prompts = useMemo(() => {
+    const today = promptsForDay(day);
+    if (endless === null) return today;
+    const taken = new Set(today.map((p) => p.id));
+    return seededShuffle(BANK.filter((p) => !taken.has(p.id)), endless).slice(0, today.length);
+  }, [day, endless]);
+  const route = useMemo(() => routeForDay(endless ?? day), [day, endless]);
 
   const [state, dispatch] = useReducer(reduce, undefined, () => {
     const saved = isTest ? null : loadSave(day, prompts.length);
@@ -44,7 +59,7 @@ export function App() {
   });
   const [history, setHistory] = useState<DayRecord[]>(() => (isTest ? [] : loadHistory()));
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(isEndless);
   const [dialog, setDialog] = useState<Dialogs>(null);
 
   // Save after every change; record the day once when it is finished.
@@ -70,7 +85,7 @@ export function App() {
 
   return (
     <Theme theme={midillionTheme} mode="light">
-      {isTest && <div className="mid-testbar">TEST MODE · DAY {day}</div>}
+      {isTest && <div className="mid-testbar">{isEndless ? 'ENDLESS · NOT SAVED' : `TEST MODE · DAY ${day}`}</div>}
       {!playing ? (
         <TitleScreen
           biome={route[0]!}
@@ -84,12 +99,16 @@ export function App() {
             unlock();
             setPlaying(true);
           }}
+          onEndless={() => {
+            unlock();
+            onEndless();
+          }}
           onHowTo={() => setDialog('help')}
           onStats={() => setDialog('stats')}
           onSettings={() => setDialog('settings')}
         />
       ) : state.finished ? (
-        <EndScreen state={state} route={route} isStill={isStill} day={day} isTest={isTest} />
+        <EndScreen state={state} route={route} isStill={isStill} day={day} isTest={isTest} onAgain={isEndless ? onEndless : undefined} onDaily={onDaily} />
       ) : (
         <PromptScreen
           state={state}
@@ -98,7 +117,7 @@ export function App() {
           isStill={isStill}
           isMuted={!settings.sound}
           onToggleMute={() => changeSettings({...settings, sound: !settings.sound})}
-          onQuit={() => setPlaying(false)}
+          onQuit={isEndless ? onDaily : () => setPlaying(false)}
         />
       )}
       <HowToPlay isOpen={dialog === 'help'} onOpenChange={(o) => setDialog(o ? 'help' : null)} />

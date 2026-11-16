@@ -5,6 +5,7 @@ import type {Answer} from '../lib/match';
 import type {Prompt} from './prompt';
 import {TAILS_A} from './tailsA';
 import {TAILS_B} from './tailsB';
+import {TAILS_C} from './tailsC';
 
 const TAILS: Record<string, string> = {...TAILS_A, ...TAILS_B};
 
@@ -12,7 +13,7 @@ export function withTails(prompts: readonly Prompt[], tails: Record<string, stri
   return prompts.map((p) => {
     const taken = new Set(p.answers.flatMap((x) => [x.name, ...x.aliases]).map(normalize));
     const extra: Answer[] = [];
-    for (const entry of (tails[p.id] ?? '').split(';')) {
+    for (const entry of `${tails[p.id] ?? ''};${TAILS_C[p.id] ?? ''}`.split(';')) {
       const [name, aliasList = ''] = entry.split('|').map((s) => s.trim());
       if (!name || taken.has(normalize(name))) continue;
       taken.add(normalize(name));

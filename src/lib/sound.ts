@@ -58,3 +58,8 @@ export function reveal(score: number): void {
   }
   if (score >= 97) tone(70, at, 0.5, 'sine', 1.6, 38);
 }
+
+// One tick per second while the clock is in its last ten seconds; the last three are higher.
+export function tick(left: number): void {
+  tone(left <= 3 ? SCALE[8]! : SCALE[5]!, 0, 0.05, 'square', 0.35);
+}

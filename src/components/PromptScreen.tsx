@@ -13,7 +13,8 @@ import {totalDistance} from '../lib/game';
 import type {Action, GameState} from '../lib/game';
 import {launchProfile, WINDUP_MS} from '../lib/launch';
 import {distanceFor} from '../lib/score';
-import {reveal, submit as submitSound} from '../lib/sound';
+import {reveal, submit as submitSound, tick} from '../lib/sound';
+import {isHurry, QUESTION_SECONDS, secondsLeft, timeoutActions} from '../lib/timer';
 import {verdictFor} from '../lib/verdict';
 import {Meters} from './Meters';
 import {PixelIcon} from './PixelIcon';
@@ -28,13 +29,14 @@ type Props = {
   biome: Biome;
   isStill: boolean;
   isMuted: boolean;
+  hasTimer: boolean;
   onToggleMute: () => void;
   onQuit: () => void;
 };
 
 type Phase = 'ask' | 'flying' | 'verdict';
 
-export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggleMute, onQuit}: Props) {
+export function PromptScreen({state, dispatch, biome, isStill, isMuted, hasTimer, onToggleMute, onQuit}: Props) {
   const [input, setInput] = useState('');
   const [hop, setHop] = useState(0);
   const [phase, setPhase] = useState<Phase>('ask');
@@ -95,8 +97,42 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
 
   const asking = phase === 'ask' && !result;
 
+  // The clock: 30 seconds from the moment a question appears. At zero the game takes what the player has.
+  const [left, setLeft] = useState(QUESTION_SECONDS);
+  const latest = useRef({input, hasPending: pending !== null});
+  latest.current = {input, hasPending: pending !== null};
+  const isTiming = asking && hasTimer;
+  useEffect(() => {
+    if (!isTiming) return;
+    const deadline = performance.now() + QUESTION_SECONDS * 1000;
+    let shown = QUESTION_SECONDS;
+    setLeft(shown);
+    const id = setInterval(() => {
+      const now = secondsLeft(deadline, performance.now());
+      if (now === shown) return;
+      shown = now;
+      setLeft(now);
+      if (now === 0) {
+        clearInterval(id);
+        for (const action of timeoutActions(latest.current.hasPending, latest.current.input)) dispatch(action);
+      } else if (isHurry(now)) tick(now);
+    }, 200);
+    return () => clearInterval(id);
+  }, [isTiming, i, dispatch]);
+  const hurry = isTiming && isHurry(left);
+
+  // Escape goes back from "Did you mean?" to typing.
+  useEffect(() => {
+    if (!pending) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dispatch({type: 'change'});
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pending, dispatch]);
+
   return (
-    <main className="mid-world" ref={world}>
+    <main className="mid-world" ref={world} data-hurry={hurry || undefined}>
       <Scene biome={biome} richness={richness} isStill={isStill} withTraveller burst={burst} charge={asking && !pending ? Math.min(1, input.length / 10) : 0} hop={hop} />
 
       <header className="mid-hud">
@@ -144,6 +180,19 @@ export function PromptScreen({state, dispatch, biome, isStill, isMuted, onToggle
       {asking && (
         <section className="mid-card" data-pop aria-label="Question">
           <VStack gap={4} align="start">
+            {isTiming && (
+              <div className="mid-timer" data-hurry={hurry || undefined}>
+                <span className="mid-timer-track" aria-hidden="true">
+                  <span className="mid-timer-fill" style={{width: `${(left / QUESTION_SECONDS) * 100}%`}} />
+                </span>
+                <span className="mid-timer-number" key={hurry ? left : 'calm'} aria-hidden="true">
+                  {left}
+                </span>
+                <span className="mid-sr" role="status">
+                  {left === 10 ? '10 seconds left' : ''}
+                </span>
+              </div>
+            )}
             <span className="mid-kicker">{biome.name}</span>
             <h1 className="mid-prompt">{prompt.text}</h1>
             {!pending && (

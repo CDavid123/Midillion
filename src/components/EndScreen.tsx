@@ -17,9 +17,9 @@ import {PixelIcon} from './PixelIcon';
 import {biomeIndexAt} from '../lib/route';
 import {Scene} from './Scene';
 
-type Props = {state: GameState; route: readonly Biome[]; isStill: boolean; day: number; isTest: boolean; onAgain?: () => void; onDaily?: () => void};
+type Props = {state: GameState; route: readonly Biome[]; isStill: boolean; day: number; onAgain?: () => void; onDaily?: () => void};
 
-export function EndScreen({state, route, isStill, day, isTest, onAgain, onDaily}: Props) {
+export function EndScreen({state, route, isStill, day, onAgain, onDaily}: Props) {
   const [status, setStatus] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -65,15 +65,6 @@ export function EndScreen({state, route, isStill, day, isTest, onAgain, onDaily}
           </Text>
           {onAgain ? (
             <Button variant="secondary" size="lg" label="Back to today" onClick={onDaily} />
-          ) : isTest ? (
-            <Button
-              variant="secondary"
-              size="lg"
-              label="Next test day"
-              onClick={() => {
-                window.location.search = `?day=${day + 1}`;
-              }}
-            />
           ) : (
             <Countdown />
           )}

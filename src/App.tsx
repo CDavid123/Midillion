@@ -10,6 +10,7 @@ import {TitleScreen} from './components/TitleScreen';
 import type {DayStatus} from './components/TitleScreen';
 import {BANK, promptsForDay} from './data/daily';
 import {dayNumber} from './lib/day';
+import {useEnterForMainButton} from './lib/keys';
 import {reduce, startGame, totalDistance, totalScore} from './lib/game';
 import {reducedMotion} from './lib/motion';
 import {seededShuffle} from './lib/rng';
@@ -20,15 +21,6 @@ import {loadSettings, saveSettings} from './lib/settings';
 import type {Settings} from './lib/settings';
 import {unlock} from './lib/sound';
 import {computeStats} from './lib/stats';
-
-// TEMPORARY TEST MODE: ?day=N plays day N as a fresh game that never reads or writes saves. Only on localhost or a
-// dev build, so on the live site nobody can look at future prompts. Delete when David says so.
-function testDayFromUrl(): number | null {
-  const local = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-  if (!import.meta.env.DEV && !local) return null;
-  const v = new URLSearchParams(window.location.search).get('day');
-  return v !== null && /^\d{1,4}$/.test(v) && Number(v) >= 1 ? Number(v) : null;
-}
 
 type Dialogs = 'help' | 'stats' | 'settings' | null;
 
@@ -41,10 +33,8 @@ export function App() {
 }
 
 function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless: () => void; onDaily: () => void}) {
-  const [testDay] = useState(testDayFromUrl);
   const isEndless = endless !== null;
-  const isTest = testDay !== null || isEndless;
-  const [day] = useState(() => testDay ?? dayNumber());
+  const [day] = useState(dayNumber);
   const prompts = useMemo(() => {
     const today = promptsForDay(day);
     if (endless === null) return today;
@@ -54,20 +44,21 @@ function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless:
   const route = useMemo(() => routeForDay(endless ?? day), [day, endless]);
 
   const [state, dispatch] = useReducer(reduce, undefined, () => {
-    const saved = isTest ? null : loadSave(day, prompts.length);
+    const saved = isEndless ? null : loadSave(day, prompts.length);
     return saved ? gameFromSave(prompts, saved) : startGame(prompts);
   });
-  const [history, setHistory] = useState<DayRecord[]>(() => (isTest ? [] : loadHistory()));
+  const [history, setHistory] = useState<DayRecord[]>(loadHistory);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [playing, setPlaying] = useState(isEndless);
   const [dialog, setDialog] = useState<Dialogs>(null);
+  useEnterForMainButton();
 
   // Save after every change; record the day once when it is finished.
   useEffect(() => {
-    if (isTest) return;
+    if (isEndless) return;
     writeSave(day, state);
     if (state.finished) setHistory(recordDay({day, distance: totalDistance(state), score: totalScore(state)}));
-  }, [state, day, isTest]);
+  }, [state, day, isEndless]);
 
   const deviceWantsLess = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isStill = reducedMotion(settings.motion, deviceWantsLess);
@@ -85,7 +76,7 @@ function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless:
 
   return (
     <Theme theme={midillionTheme} mode="light">
-      {isTest && <div className="mid-testbar">{isEndless ? 'ENDLESS · NOT SAVED' : `TEST MODE · DAY ${day}`}</div>}
+      {isEndless && <div className="mid-modebar">ENDLESS · NOT SAVED</div>}
       {!playing ? (
         <TitleScreen
           biome={route[0]!}
@@ -108,7 +99,7 @@ function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless:
           onSettings={() => setDialog('settings')}
         />
       ) : state.finished ? (
-        <EndScreen state={state} route={route} isStill={isStill} day={day} isTest={isTest} onAgain={isEndless ? onEndless : undefined} onDaily={onDaily} />
+        <EndScreen state={state} route={route} isStill={isStill} day={day} onAgain={isEndless ? onEndless : undefined} onDaily={onDaily} />
       ) : (
         <PromptScreen
           state={state}
@@ -116,6 +107,7 @@ function Game({endless, onEndless, onDaily}: {endless: number | null; onEndless:
           biome={biome}
           isStill={isStill}
           isMuted={!settings.sound}
+          hasTimer={settings.timer}
           onToggleMute={() => changeSettings({...settings, sound: !settings.sound})}
           onQuit={isEndless ? onDaily : () => setPlaying(false)}
         />

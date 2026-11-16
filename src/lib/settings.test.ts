@@ -12,8 +12,9 @@ describe('settings', () => {
   it('has defaults, round trips, and repairs bad data', () => {
     expect(loadSettings(fakeStore())).toEqual(DEFAULTS);
     const s = fakeStore();
-    saveSettings({sound: false, motion: 'less'}, s);
-    expect(loadSettings(s)).toEqual({sound: false, motion: 'less'});
+    saveSettings({sound: false, motion: 'less', timer: false}, s);
+    expect(loadSettings(s)).toEqual({sound: false, motion: 'less', timer: false});
+    expect(loadSettings(fakeStore({[SETTINGS_KEY]: '{"sound":false,"motion":"less"}'})).timer).toBe(true);
     expect(loadSettings(fakeStore({[SETTINGS_KEY]: '{bad'}))).toEqual(DEFAULTS);
     expect(loadSettings(fakeStore({[SETTINGS_KEY]: '{"sound":"yes","motion":"wild"}'}))).toEqual(DEFAULTS);
   });

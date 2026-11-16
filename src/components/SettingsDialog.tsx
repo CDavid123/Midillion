@@ -13,6 +13,7 @@ export function SettingsDialog({isOpen, onOpenChange, settings, onChange}: Props
       <DialogHeader title="Settings" onOpenChange={onOpenChange} />
       <VStack gap={4}>
         <Switch label="Sound" value={settings.sound} onChange={(sound) => onChange({...settings, sound})} />
+        <Switch label="30 second timer" value={settings.timer} onChange={(timer) => onChange({...settings, timer})} />
         <VStack gap={2}>
           <Text>Motion</Text>
           <SegmentedControl label="Motion" value={settings.motion} onChange={(motion) => onChange({...settings, motion: motion as Motion})}>

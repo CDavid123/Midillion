@@ -296,7 +296,7 @@ body,
   outline: none;
 }
 /* TEMPORARY TEST MODE label (?day=N, localhost only). */
-.mid-testbar {
+.mid-modebar {
   position: fixed;
   top: 8px;
   left: 50%;
@@ -364,5 +364,93 @@ html[data-motion='less'] .mid-bar[data-pop] {
 @media (max-width: 560px) {
   .mid-track-you {
     display: none;
+  }
+}
+
+/* The question clock: a bar that shrinks over 30 seconds, with the seconds beside it. */
+.mid-timer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+}
+.mid-timer-track {
+  flex: 1;
+  height: 10px;
+  border: 2px solid var(--color-border-emphasized);
+  background: var(--color-background-surface);
+}
+.mid-timer-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-text-primary);
+  transition: width 1s linear;
+}
+.mid-timer-number {
+  min-width: 2.4em;
+  font-family: 'Press Start 2P', system-ui, sans-serif;
+  font-size: 0.8rem;
+  text-align: right;
+}
+.mid-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The last ten seconds: everything about the clock turns red and pulls the eye to the answer box. */
+.mid-timer[data-hurry] .mid-timer-fill {
+  background: #d11a1a;
+}
+.mid-timer[data-hurry] .mid-timer-number {
+  color: #d11a1a;
+  animation: mid-tick 1s steps(4) both;
+}
+.mid-world[data-hurry] .mid-bar {
+  border-color: #d11a1a;
+  animation: mid-ring 1s ease-out infinite;
+}
+.mid-world[data-hurry]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 6px rgba(209, 26, 26, 0.55), inset 0 0 90px rgba(209, 26, 26, 0.35);
+  animation: mid-edge 1s ease-in-out infinite;
+}
+@keyframes mid-tick {
+  0% { transform: scale(1.7); }
+  100% { transform: scale(1); }
+}
+@keyframes mid-ring {
+  0% { box-shadow: 0 4px 0 #d11a1a, 0 0 0 0 rgba(209, 26, 26, 0.7); }
+  100% { box-shadow: 0 4px 0 #d11a1a, 0 0 0 16px rgba(209, 26, 26, 0); }
+}
+@keyframes mid-edge {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mid-timer[data-hurry] .mid-timer-number,
+  .mid-world[data-hurry] .mid-bar,
+  .mid-world[data-hurry]::after {
+    animation: none;
+  }
+}
+html[data-motion='less'] .mid-timer[data-hurry] .mid-timer-number,
+html[data-motion='less'] .mid-world[data-hurry] .mid-bar,
+html[data-motion='less'] .mid-world[data-hurry]::after {
+  animation: none;
+}
+
+/* A small Enter sign on the main button, for players on a keyboard. */
+@media (hover: hover) and (min-width: 700px) {
+  .mid-world .mid-card [data-variant='primary']::after,
+  .mid-world .mid-bar [data-variant='primary']::after {
+    content: ' ↵' / '';
+    opacity: 0.7;
   }
 }

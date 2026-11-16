@@ -23,3 +23,7 @@ export function withTails(prompts: readonly Prompt[], tails: Record<string, stri
     return {...p, answers: [...p.answers, ...extra]};
   });
 }
+
+/** A whole batch from rows of [id, prompt, ranked list in the tails format]. */
+export const fromRows = (rows: readonly (readonly [string, string, string])[]): Prompt[] =>
+  withTails(rows.map(([id, text]) => ({id, text, answers: []})), Object.fromEntries(rows.map(([id, , list]) => [id, list])));

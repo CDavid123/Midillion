@@ -14,7 +14,7 @@ export function routeForDay(day: number): Biome[] {
   return [plains, ...others.sort((a, b) => a.interest - b.interest)];
 }
 
-/** The biome you stand in after travelling this far: one biome per kilometre, so better answers reach wilder places. */
-export const METRES_PER_BIOME = 1000;
+/** The biome you stand in after travelling this far: the last biome starts at 5,000 m (an average score of about 71), so better answers reach wilder places. */
+export const LAST_BIOME_AT = 5000;
 export const biomeIndexAt = (route: readonly Biome[], metres: number): number =>
-  Math.max(0, Math.min(route.length - 1, Math.floor(metres / METRES_PER_BIOME)));
+  Math.max(0, Math.min(route.length - 1, Math.floor((metres / LAST_BIOME_AT) * (route.length - 1))));

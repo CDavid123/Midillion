@@ -43,7 +43,9 @@ describe('biomeIndexAt', () => {
   it('keeps poor trips on the plains and sends perfect trips to the last biome', () => {
     expect(biomeIndexAt(route, 0)).toBe(0);
     expect(biomeIndexAt(route, 700)).toBe(0);
-    expect(biomeIndexAt(route, 3500)).toBe(3);
+    expect(biomeIndexAt(route, 3500)).toBe(4);
+    expect(biomeIndexAt(route, 4999)).toBe(route.length - 2);
+    expect(biomeIndexAt(route, 5000)).toBe(route.length - 1);
     expect(biomeIndexAt(route, 7000)).toBe(route.length - 1);
     expect(biomeIndexAt(route, -5)).toBe(0);
   });

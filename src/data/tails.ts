@@ -8,11 +8,11 @@ import {TAILS_B} from './tailsB';
 
 const TAILS: Record<string, string> = {...TAILS_A, ...TAILS_B};
 
-export function withTails(prompts: readonly Prompt[]): Prompt[] {
+export function withTails(prompts: readonly Prompt[], tails: Record<string, string> = TAILS): Prompt[] {
   return prompts.map((p) => {
     const taken = new Set(p.answers.flatMap((x) => [x.name, ...x.aliases]).map(normalize));
     const extra: Answer[] = [];
-    for (const entry of (TAILS[p.id] ?? '').split(';')) {
+    for (const entry of (tails[p.id] ?? '').split(';')) {
       const [name, aliasList = ''] = entry.split('|').map((s) => s.trim());
       if (!name || taken.has(normalize(name))) continue;
       taken.add(normalize(name));

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {normalize} from '../lib/normalize';
-import {PROMPTS} from './prompts';
+import {BANK as PROMPTS} from './daily';
 
 describe('PROMPTS', () => {
   it('has at least 70 prompts (batch 1) with unique ids and texts that end with a full stop', () => {
@@ -9,10 +9,10 @@ describe('PROMPTS', () => {
     for (const p of PROMPTS) expect(p.text).toMatch(/\.$/);
   });
 
-  it('ranks 10 to 120 answers per prompt, each with a name', () => {
+  it('ranks 30 to 200 answers per prompt, each with a name', () => {
     for (const p of PROMPTS) {
       expect(p.answers.length).toBeGreaterThanOrEqual(30);
-      expect(p.answers.length).toBeLessThanOrEqual(120);
+      expect(p.answers.length).toBeLessThanOrEqual(200);
       for (const answer of p.answers) expect(answer.name.trim().length).toBeGreaterThan(0);
     }
   });

@@ -22,9 +22,10 @@ type Props = {
   onHowTo: () => void;
   onStats: () => void;
   onSettings: () => void;
+  onAccount?: () => void; // shown only once accounts are switched on
 };
 
-export function TitleScreen({biome, isStill, day, streak, status, current, total, onPlay, onEndless, onHowTo, onStats, onSettings}: Props) {
+export function TitleScreen({biome, isStill, day, streak, status, current, total, onPlay, onEndless, onHowTo, onStats, onSettings, onAccount}: Props) {
   const mainLabel = status === 'new' ? 'Play' : status === 'partial' ? `Continue: prompt ${current + 1} of ${total}` : 'See your trip';
   return (
     <main className="mid-world">
@@ -45,6 +46,7 @@ export function TitleScreen({biome, isStill, day, streak, status, current, total
             <Button variant="ghost" label="How to play" onClick={onHowTo} />
             <Button variant="ghost" label="Stats" onClick={onStats} />
             <Button variant="ghost" label="Settings" onClick={onSettings} />
+            {onAccount && <Button variant="ghost" label="Account" onClick={onAccount} />}
           </HStack>
         </VStack>
       </section>

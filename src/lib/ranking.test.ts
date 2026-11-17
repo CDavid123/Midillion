@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {accessToken, beatPercent, bucketOf, parseRanking, rankLine, submitScore} from './ranking';
+import {accessToken} from './auth';
+import {beatPercent, bucketOf, parseRanking, rankLine, submitScore} from './ranking';
 
 const r = (players: number, beaten: number) => ({players, beaten, distance: 4200, buckets: [0, 1, 0, 0, 1, 0, 1]});
 

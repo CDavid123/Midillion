@@ -1,14 +1,14 @@
 // The daily ranking: after a daily trip the browser sends the distance once and gets back where it stands among the
-// day's players. Only a random device id and the score are sent, never a name or a typed answer. Any failure (offline,
-// no backend configured) gives null and the end screen simply shows no ranking.
+// day's players. The browser signs in anonymously with Supabase (no name, no email), so the player id is issued by the
+// server and cannot be made up per call. Only the score is sent, never a typed answer. Any failure (offline, no backend
+// configured, anonymous sign-in switched off) gives null and the end screen simply shows no ranking.
 
 import type {Store} from './settings';
 
 export type Ranking = {players: number; beaten: number; distance: number; buckets: number[]};
 
 export const MIN_PLAYERS = 5; // below this a percentage would mean nothing
-const DEVICE_KEY = 'midillion-device-v1';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SESSION_KEY = 'midillion-session-v1';
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
@@ -34,20 +34,48 @@ export function rankLine(r: Ranking): string {
 /** The bucket (one per kilometre, the last is 6 km and more) a distance falls in. */
 export const bucketOf = (distance: number): number => Math.max(0, Math.min(6, Math.floor(distance / 1000)));
 
-export function deviceId(store: Store | null = typeof localStorage !== 'undefined' ? localStorage : null): string {
+type Session = {access: string; refresh: string; expires: number}; // expires: ms since 1970
+
+function readSession(store: Store | null): Session | null {
   try {
-    const saved = store?.getItem(DEVICE_KEY);
-    if (saved && UUID.test(saved)) return saved;
+    const s = JSON.parse(store?.getItem(SESSION_KEY) ?? 'null') as Partial<Session> | null;
+    return s && typeof s.access === 'string' && typeof s.refresh === 'string' && typeof s.expires === 'number'
+      ? {access: s.access, refresh: s.refresh, expires: s.expires}
+      : null;
   } catch {
-    // Fall through to a fresh id.
+    return null;
   }
-  const id = crypto.randomUUID();
+}
+
+/** One Supabase Auth call; null when refused. Network failures throw, so a dropped connection never makes a new player. */
+async function authCall(url: string, key: string, path: string, body: object, fetchFn: typeof fetch): Promise<Session | null> {
+  const res = await fetchFn(`${url}/auth/v1/${path}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', apikey: key},
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return null;
+  const d = (await res.json()) as {access_token?: unknown; refresh_token?: unknown; expires_in?: unknown};
+  return typeof d.access_token === 'string' && typeof d.refresh_token === 'string' && typeof d.expires_in === 'number'
+    ? {access: d.access_token, refresh: d.refresh_token, expires: Date.now() + d.expires_in * 1000}
+    : null;
+}
+
+/** A valid access token: the saved one, a refreshed one, or a new anonymous sign-in. */
+export async function accessToken(url: string, key: string, fetchFn: typeof fetch, store: Store | null): Promise<string | null> {
+  const saved = readSession(store);
+  if (saved && saved.expires - 60_000 > Date.now()) return saved.access;
+  const next =
+    (saved && (await authCall(url, key, 'token?grant_type=refresh_token', {refresh_token: saved.refresh}, fetchFn))) ||
+    (await authCall(url, key, 'signup', {}, fetchFn));
+  if (!next) return null;
   try {
-    store?.setItem(DEVICE_KEY, id);
+    store?.setItem(SESSION_KEY, JSON.stringify(next));
   } catch {
-    // Storage can be blocked; the id then lasts only for this page.
+    // Storage can be blocked; the session then lasts only for this page.
   }
-  return id;
+  return next.access;
 }
 
 type Backend = {url?: string; key?: string};
@@ -59,13 +87,16 @@ export async function submitScore(
   score: number,
   {url, key}: Backend = backend(),
   fetchFn: typeof fetch = fetch,
+  store: Store | null = typeof localStorage !== 'undefined' ? localStorage : null,
 ): Promise<Ranking | null> {
   if (!url || !key) return null;
   try {
+    const token = await accessToken(url, key, fetchFn, store);
+    if (!token) return null;
     const res = await fetchFn(`${url}/rest/v1/rpc/submit_score`, {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}`},
-      body: JSON.stringify({p_day: day, p_device: deviceId(), p_distance: distance, p_score: score}),
+      headers: {'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}`},
+      body: JSON.stringify({p_day: day, p_distance: distance, p_score: score}),
       signal: AbortSignal.timeout(6000),
     });
     return res.ok ? parseRanking(await res.json()) : null;

@@ -14,7 +14,7 @@ export function HowToPlay({isOpen, onOpenChange}: Props) {
         <Text>3. Your answer pushes the traveller sideways: up to 1,000 m for a perfect answer, 7,000 m for a perfect day.</Text>
         <Text>4. After each answer you get a name for it, like Bullseye, Crowd favourite or Wild card. A pass gives no push.</Text>
         <Text color="secondary">
-          The answers are ranked by an estimate written by the game's maker, not by players. At the end of the trip you see which answers were in the middle. A new trip arrives at your local midnight.
+          The answers are ranked by an estimate written by the game's maker, not by players. At the end of the trip you see which answers were in the middle. A new trip arrives at your local midnight. After the daily trip the game sends only your distance and a random device number to rank it among the day's players; trips are scored in your browser, so the ranking is for fun.
         </Text>
         <Text color="secondary">Keyboard: type, press Enter to launch, Tab to the buttons.</Text>
       </VStack>

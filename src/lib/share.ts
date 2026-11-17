@@ -4,8 +4,9 @@ import type {IconName} from './verdict';
 
 const EMOJI: Record<IconName, string> = {star: '⭐', target: '🎯', nearly: '🏹', crowd: '👥', question: '❓', compass: '🧭', zzz: '💤'};
 
-export function shareText(day: number, distance: number, icons: readonly IconName[]): string {
-  return `Midillion #${day} · ${distance.toLocaleString('en-US')} m\n${icons.map((i) => EMOJI[i]).join(' ')}`;
+export function shareText(day: number, distance: number, icons: readonly IconName[], beat: number | null = null): string {
+  const rank = beat === null ? '' : ` · beat ${beat}% of players`;
+  return `Midillion #${day} · ${distance.toLocaleString('en-US')} m${rank}\n${icons.map((i) => EMOJI[i]).join(' ')}`;
 }
 
 export type ShareOutcome = 'shared' | 'image-copied' | 'image-saved' | 'text-copied' | 'cancelled' | 'failed';

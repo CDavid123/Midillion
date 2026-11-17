@@ -14,6 +14,8 @@ import {drawShareImage} from '../lib/shareImage';
 import {verdictFor} from '../lib/verdict';
 import {Countdown} from './Countdown';
 import {PixelIcon} from './PixelIcon';
+import {beatPercent, bucketOf, rankLine, submitScore} from '../lib/ranking';
+import type {Ranking} from '../lib/ranking';
 import {biomeIndexAt} from '../lib/route';
 import {Scene} from './Scene';
 
@@ -27,10 +29,21 @@ export function EndScreen({state, route, isStill, day, onAgain, onDaily}: Props)
   const verdicts = state.results.map((r) => (r ? verdictFor(r) : null));
   const distance = totalDistance(state);
 
+  // The daily trip is ranked among the day's players; an endless trip is not.
+  const [ranking, setRanking] = useState<Ranking | null>(null);
+  useEffect(() => {
+    if (onAgain) return;
+    let alive = true;
+    void submitScore(day, distance, totalScore(state)).then((r) => alive && setRanking(r));
+    return () => {
+      alive = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const share = async () => {
     const icons = verdicts.map((v) => v?.icon ?? 'zzz');
     const outcome = await shareResult(
-      shareText(day, distance, icons),
+      shareText(day, distance, icons, ranking ? beatPercent(ranking) : null),
       () =>
         drawShareImage({
           day,
@@ -55,6 +68,19 @@ export function EndScreen({state, route, isStill, day, onAgain, onDaily}: Props)
           <h1 className="mid-giant" ref={heading} tabIndex={-1}>
             {distance.toLocaleString('en-US')} m
           </h1>
+          {ranking && (
+            <div className="mid-rank">
+              <Text aria-live="polite">{rankLine(ranking)}</Text>
+              <div className="mid-rankchart" aria-hidden="true">
+                {ranking.buckets.map((n, b) => (
+                  <span key={b} className="mid-rankcol" data-you={b === bucketOf(ranking.distance) || undefined}>
+                    <span className="mid-rankbar" style={{height: `${6 + (n / Math.max(1, ...ranking.buckets)) * 54}px`}} />
+                    <span className="mid-ranklabel">{b === 6 ? '6k+' : `${b}k`}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {onAgain ? (
             <Button variant="primary" size="lg" label="Play again" onClick={onAgain} />
           ) : (

@@ -12,6 +12,10 @@ export type Account = {id: string; email: string | null; anonymous: boolean};
 export const SESSION_KEY = 'midillion-session-v1';
 export const backend = (): Backend => ({url: import.meta.env.VITE_SUPABASE_URL, key: import.meta.env.VITE_SUPABASE_ANON_KEY});
 export const defaultStore = (): Store | null => (typeof localStorage !== 'undefined' ? localStorage : null);
+// Set just before this tab leaves for Google; tokens in the address are accepted only while it is set, so a link that
+// carries someone else's tokens cannot sign a player into another account (login CSRF).
+const PENDING_KEY = 'midillion-signin-pending';
+const tabStore = (): Store | null => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
 
 export function readSession(store: Store | null): Session | null {
   try {
@@ -73,8 +77,20 @@ export function accountOf(store: Store | null = defaultStore()): Account | null 
 }
 
 /** Where "Sign in with Google" goes: linking to the current anonymous player if there is one, else a plain sign-in. */
-export async function googleUrl(redirect: string, plain = false, {url, key}: Backend = backend(), fetchFn: typeof fetch = fetch, store = defaultStore()): Promise<string | null> {
+export async function googleUrl(
+  redirect: string,
+  plain = false,
+  {url, key}: Backend = backend(),
+  fetchFn: typeof fetch = fetch,
+  store = defaultStore(),
+  pending = tabStore(),
+): Promise<string | null> {
   if (!url || !key) return null;
+  try {
+    pending?.setItem(PENDING_KEY, '1');
+  } catch {
+    // No session storage: the return will be refused and the player stays as they were.
+  }
   const to = encodeURIComponent(redirect);
   try {
     const token = plain ? null : await accessToken(url, key, fetchFn, store, false);
@@ -95,8 +111,17 @@ export async function googleUrl(redirect: string, plain = false, {url, key}: Bac
 export type Return = 'signed-in' | 'exists' | 'failed';
 
 /** Reads what Supabase put in the address after Google. 'exists': that Google account already has a player here. */
-export function takeReturn(hash: string, store: Store | null = defaultStore()): Return | null {
+export function takeReturn(hash: string, store: Store | null = defaultStore(), pending = tabStore()): Return | null {
   const p = new URLSearchParams(hash.replace(/^#/, ''));
+  if (!p.has('access_token') && !p.has('error')) return null;
+  let started = false;
+  try {
+    started = pending?.getItem(PENDING_KEY) === '1';
+    pending?.setItem(PENDING_KEY, '');
+  } catch {
+    // Treated as not started.
+  }
+  if (!started) return 'failed';
   const access = p.get('access_token');
   const refresh = p.get('refresh_token');
   const expiresIn = Number(p.get('expires_in'));

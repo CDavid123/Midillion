@@ -19,23 +19,33 @@ describe('auth', () => {
   });
   it('takes the tokens Supabase returns, and spots a Google account that already has a player', () => {
     const {store} = memory();
-    expect(takeReturn('', store)).toBeNull();
-    expect(takeReturn('#error=server_error&error_code=identity_already_exists', store)).toBe('exists');
-    expect(takeReturn('#error=access_denied', store)).toBe('failed');
-    expect(takeReturn(`#access_token=${jwt({sub: 'u2', is_anonymous: false})}&refresh_token=r&expires_in=3600`, store)).toBe('signed-in');
+    const tab = memory().store;
+    const started = () => tab.setItem('midillion-signin-pending', '1');
+    const tokens = `#access_token=${jwt({sub: 'u2', is_anonymous: false})}&refresh_token=r&expires_in=3600`;
+    expect(takeReturn('', store, tab)).toBeNull();
+    // Tokens this tab did not ask for (a planted link) are refused.
+    expect(takeReturn(tokens, store, tab)).toBe('failed');
+    expect(accountOf(store)).toBeNull();
+    started();
+    expect(takeReturn('#error=server_error&error_code=identity_already_exists', store, tab)).toBe('exists');
+    started();
+    expect(takeReturn('#error=access_denied', store, tab)).toBe('failed');
+    started();
+    expect(takeReturn(tokens, store, tab)).toBe('signed-in');
     expect(accountOf(store)?.id).toBe('u2');
+    expect(takeReturn(tokens, store, tab)).toBe('failed'); // the marker is single use
   });
   it('links Google to an anonymous player, else signs in plainly', async () => {
     const {store} = memory();
     const none = (async () => new Response('{}')) as typeof fetch;
-    expect(await googleUrl('https://g.test/', false, B, none, store)).toBe('https://x.test/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fg.test%2F');
+    expect(await googleUrl('https://g.test/', false, B, none, store, null)).toBe('https://x.test/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fg.test%2F');
     store.setItem(SESSION_KEY, JSON.stringify({access: jwt({sub: 'u3', is_anonymous: true}), refresh: 'r', expires: Date.now() + 1e6}));
     const link = (async (url: string) => {
       expect(url).toContain('/auth/v1/user/identities/authorize?provider=google');
       return new Response(JSON.stringify({url: 'https://accounts.google.test/o'}));
     }) as typeof fetch;
-    expect(await googleUrl('https://g.test/', false, B, link, store)).toBe('https://accounts.google.test/o');
-    expect(await googleUrl('https://g.test/', true, B, link, store)).toContain('/auth/v1/authorize?provider=google');
-    expect(await googleUrl('https://g.test/', false, {}, link, store)).toBeNull();
+    expect(await googleUrl('https://g.test/', false, B, link, store, null)).toBe('https://accounts.google.test/o');
+    expect(await googleUrl('https://g.test/', true, B, link, store, null)).toContain('/auth/v1/authorize?provider=google');
+    expect(await googleUrl('https://g.test/', false, {}, link, store, null)).toBeNull();
   });
 });

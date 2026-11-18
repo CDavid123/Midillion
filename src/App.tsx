@@ -10,7 +10,7 @@ import {StatsDialog} from './components/StatsDialog';
 import {TitleScreen} from './components/TitleScreen';
 import {UnlimitedDialog} from './components/UnlimitedDialog';
 import type {DayStatus} from './components/TitleScreen';
-import {BANK, promptsForDay} from './data/daily';
+import {BANK, endlessPool, promptsForDay, PROMPTS_PER_DAY} from './data/daily';
 import {defaultStore, googleUrl, hasUnlimited, takeReturn} from './lib/auth';
 import {dayNumber} from './lib/day';
 import {useEnterForMainButton} from './lib/keys';
@@ -30,7 +30,7 @@ type Dialogs = 'help' | 'stats' | 'settings' | 'account' | 'unlimited' | null;
 
 const newSeed = () => 1 + Math.floor(Math.random() * 1e9);
 
-// Endless mode: a random seven from the bank (never today's seven), replayable, nothing saved. `endless` is its seed.
+// Endless mode: a random seven from past days (never today's, never the coming days; see endlessPool), replayable, nothing saved. `endless` is its seed.
 // With payments on, free players get one Endless round per local day (`plan.ts`); Unlimited players get endless rounds.
 export function App() {
   const [endless, setEndless] = useState<number | null>(null);
@@ -87,10 +87,8 @@ function Game({endless, onEndless, onDaily, unlimited, openAccount, onAccountCha
   const isEndless = endless !== null;
   const [day] = useState(dayNumber);
   const prompts = useMemo(() => {
-    const today = promptsForDay(day);
-    if (endless === null) return today;
-    const taken = new Set(today.map((p) => p.id));
-    return seededShuffle(BANK.filter((p) => !taken.has(p.id)), endless).slice(0, today.length);
+    if (endless === null) return promptsForDay(day);
+    return seededShuffle(endlessPool(BANK, day), endless).slice(0, PROMPTS_PER_DAY);
   }, [day, endless]);
   const route = useMemo(() => routeForDay(endless ?? day), [day, endless]);
 

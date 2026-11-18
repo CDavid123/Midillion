@@ -28,3 +28,16 @@ export function dealDay(bank: readonly Prompt[], day: number): Prompt[] {
 }
 
 export const promptsForDay = (day: number): Prompt[] => dealDay(BANK, day);
+
+/** Endless mode's pool: prompts from days already played, never today's. While fewer than `min` exist (the first
+ *  days after launch), it tops up from the furthest future days, so near days are not spoiled. After one full pass
+ *  through the bank every prompt has been played, so the pool is the whole bank minus today. */
+export function endlessPool(bank: readonly Prompt[], day: number, min = 3 * PROMPTS_PER_DAY): Prompt[] {
+  const today = new Set(dealDay(bank, day).map((p) => p.id));
+  const lastDay = Math.max(1, Math.floor(bank.length / BATCH_SIZE)) * DAYS_PER_DECK;
+  if (day > lastDay) return bank.filter((p) => !today.has(p.id));
+  const pool = new Map<string, Prompt>();
+  for (let d = 1; d < day; d++) for (const p of dealDay(bank, d)) pool.set(p.id, p);
+  for (let d = lastDay; pool.size < min && d > day; d--) for (const p of dealDay(bank, d)) pool.set(p.id, p);
+  return [...pool.values()].filter((p) => !today.has(p.id));
+}

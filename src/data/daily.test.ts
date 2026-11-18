@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {BANK, BATCH_SIZE, dealDay, promptsForDay, PROMPTS_PER_DAY} from './daily';
+import {BANK, BATCH_SIZE, dealDay, endlessPool, promptsForDay, PROMPTS_PER_DAY} from './daily';
 
 const ids = (ps: readonly {id: string}[]) => ps.map((p) => p.id);
 
@@ -31,5 +31,22 @@ describe('promptsForDay', () => {
   it('never changes earlier days when another batch is added', () => {
     const two = [...BANK, ...BANK.map((p) => ({...p, id: p.id + '-b'}))];
     for (let d = 1; d <= 10; d++) expect(ids(dealDay(BANK, d))).toEqual(ids(dealDay(two, d)));
+  });
+});
+
+describe('endlessPool', () => {
+  const dayIds = (from: number, to: number) => new Set(Array.from({length: to - from + 1}, (_, i) => ids(promptsForDay(from + i))).flat());
+  it('never holds today, and holds only past days once enough exist', () => {
+    const pool = ids(endlessPool(BANK, 8));
+    expect(pool.some((id) => dayIds(8, 8).has(id))).toBe(false);
+    expect(new Set(pool)).toEqual(dayIds(1, 7));
+  });
+  it('tops up from the furthest future days right after launch, not the next ones', () => {
+    const pool = ids(endlessPool(BANK, 2));
+    expect(pool.length).toBeGreaterThanOrEqual(3 * PROMPTS_PER_DAY);
+    expect(pool.some((id) => dayIds(2, 20).has(id))).toBe(false);
+  });
+  it('is the whole bank minus today after a full pass', () => {
+    expect(endlessPool(BANK, 5000)).toHaveLength(BANK.length - PROMPTS_PER_DAY);
   });
 });

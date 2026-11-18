@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {accountOf, googleUrl, SESSION_KEY, signOut, takeReturn} from './auth';
+import {accountOf, dropAnonymous, googleUrl, SESSION_KEY, signOut, takeReturn} from './auth';
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -47,5 +47,20 @@ describe('auth', () => {
     expect(await googleUrl('https://g.test/', false, B, link, store, null)).toBe('https://accounts.google.test/o');
     expect(await googleUrl('https://g.test/', true, B, link, store, null)).toContain('/auth/v1/authorize?provider=google');
     expect(await googleUrl('https://g.test/', false, {}, link, store, null)).toBeNull();
+  });
+  it('deletes only an anonymous player before switching to an existing Google player', async () => {
+    const calls: string[] = [];
+    const ok = (async (u: RequestInfo | URL) => (calls.push(String(u)), new Response('null'))) as typeof fetch;
+    const session = (anonymous: boolean) => JSON.stringify({access: jwt({sub: 'u', is_anonymous: anonymous}), refresh: 'r', expires: Date.now() + 1e6});
+    const google = memory();
+    google.store.setItem(SESSION_KEY, session(false));
+    await dropAnonymous(B, ok, google.store);
+    expect(calls).toEqual([]);
+    expect(accountOf(google.store)?.id).toBe('u');
+    const anon = memory();
+    anon.store.setItem(SESSION_KEY, session(true));
+    await dropAnonymous(B, ok, anon.store);
+    expect(calls).toEqual(['https://x.test/rest/v1/rpc/delete_me']);
+    expect(accountOf(anon.store)).toBeNull();
   });
 });

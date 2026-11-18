@@ -158,6 +158,13 @@ export async function deleteAccount(b: Backend = backend(), fetchFn: typeof fetc
   return true;
 }
 
+/** Before switching to a Google account that already has a player: deletes this anonymous player and its scores, so
+ *  the same person is not counted twice in a day's ranking (the end screen sends today's trip again as the Google
+ *  player). Never touches a Google player. A failure is ignored: the switch goes ahead. */
+export async function dropAnonymous(b: Backend = backend(), fetchFn: typeof fetch = fetch, store = defaultStore()): Promise<void> {
+  if (accountOf(store)?.anonymous) await deleteAccount(b, fetchFn, store);
+}
+
 /** True when the signed-in player has bought Unlimited (the server only shows a player its own row). */
 export async function hasUnlimited(b: Backend = backend(), fetchFn: typeof fetch = fetch, store = defaultStore()): Promise<boolean> {
   if (!accountOf(store) || accountOf(store)?.anonymous) return false;

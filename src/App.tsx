@@ -11,7 +11,7 @@ import {TitleScreen} from './components/TitleScreen';
 import {UnlimitedDialog} from './components/UnlimitedDialog';
 import type {DayStatus} from './components/TitleScreen';
 import {BANK, endlessPool, promptsForDay, PROMPTS_PER_DAY} from './data/daily';
-import {defaultStore, googleUrl, hasUnlimited, takeReturn} from './lib/auth';
+import {defaultStore, dropAnonymous, googleUrl, hasUnlimited, takeReturn} from './lib/auth';
 import {dayNumber} from './lib/day';
 import {useEnterForMainButton} from './lib/keys';
 import {reduce, startGame, totalDistance, totalScore} from './lib/game';
@@ -43,7 +43,7 @@ export function App() {
     const back = takeReturn(location.hash);
     const bought = new URLSearchParams(location.search).has('bought');
     if (back || bought) history.replaceState(null, '', location.pathname);
-    if (back === 'exists') void googleUrl(`${location.origin}/`, true).then((u) => u && location.assign(u));
+    if (back === 'exists') void dropAnonymous().then(() => googleUrl(`${location.origin}/`, true)).then((u) => u && location.assign(u));
     if (back === 'signed-in' || bought) setWelcome(true);
   }, []);
   useEffect(() => {

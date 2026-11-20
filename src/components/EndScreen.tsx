@@ -52,6 +52,7 @@ export function EndScreen({state, route, isStill, day, onAgain, onDaily}: Props)
           route,
           icons,
           points: state.results.map((r) => r?.score ?? 0),
+          beat: ranking ? beatPercent(ranking) : null,
         }),
       `midillion-${day}.png`,
       browserShareEnv(),

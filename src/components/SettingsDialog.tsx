@@ -22,6 +22,14 @@ export function SettingsDialog({isOpen, onOpenChange, settings, onChange}: Props
             <SegmentedControlItem value="full" label="Full" />
           </SegmentedControl>
         </VStack>
+        <VStack gap={2}>
+          <Text type="label">Privacy</Text>
+          <Text type="supporting">
+            To rank your trip, the game signs you in with a random anonymous id and stores that id with your day, distance
+            and score. No names, emails or typed answers leave your device. Data is hosted by Supabase and the site by Vercel.
+            Settings and stats stay in your browser. Questions or deletion: david.cuzmin@gmail.com
+          </Text>
+        </VStack>
       </VStack>
     </Dialog>
   );
